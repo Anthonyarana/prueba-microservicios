@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Instala PostgreSQL en la VM 3 (vm-postgres, 192.168.56.12), carga la base Northwind y crea el usuario
+# de solo lectura nw_lector que usa facturas-service.
+# Uso (dentro de la VM 3):  sudo bash setup-postgres.sh
+# Contraseña: solo letras y números, mínimo 12 caracteres (va dentro de una URL).
+set -euo pipefail
+
+IP_PROPIA="192.168.56.12"
+IP_BACKEND="192.168.56.10"
+RED_HOSTONLY="192.168.56.0/24"
+URL_NORTHWIND="https://raw.githubusercontent.com/pthom/northwind_psql/master/northwind.sql"
+
+if [[ $EUID -ne 0 ]]; then echo "Ejecuta con sudo"; exit 1; fi
+
+# Si LECTOR_PASS viene como variable de entorno no se pregunta (útil para ejecución no interactiva).
+if [[ -z "${LECTOR_PASS:-}" ]]; then
+  read -r -s -p "Contraseña para nw_lector (solo letras y números, 12+): " LECTOR_PASS; echo
+fi
+if [[ ! "$LECTOR_PASS" =~ ^[A-Za-z0-9]{12,}$ ]]; then
+  echo "Debe tener al menos 12 caracteres, solo letras y números."; exit 1
+fi
+
+apt-get update
+apt-get install -y postgresql curl
+
+PGVER="$(ls /etc/postgresql | sort -V | tail -1)"
+PGDIR="/etc/postgresql/${PGVER}/main"
+echo "PostgreSQL versión ${PGVER} en ${PGDIR}"
+
+# 1) Escuchar también en la IP de la red Host-Only.
+sed -i "s/^#\?listen_addresses\s*=.*/listen_addresses = 'localhost,${IP_PROPIA}'/" "${PGDIR}/postgresql.conf"
+
+# 2) nw_lector solo puede entrar a northwind y solo desde la VM 1.
+sed -i '/# >>> laboratorio >>>/,/# <<< laboratorio <<</d' "${PGDIR}/pg_hba.conf"
+cat >> "${PGDIR}/pg_hba.conf" <<EOF
+# >>> laboratorio >>>
+host    northwind    nw_lector    ${IP_BACKEND}/32    scram-sha-256
+# <<< laboratorio <<<
+EOF
+systemctl restart postgresql
+
+# 3) Base northwind (solo se carga si todavía no tiene la tabla orders).
+if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='northwind'" | grep -q 1; then
+  sudo -u postgres createdb northwind
+fi
+if ! sudo -u postgres psql -d northwind -tAc "SELECT to_regclass('public.orders')" | grep -q orders; then
+  echo "Descargando y cargando Northwind..."
+  curl -fsSL "$URL_NORTHWIND" -o /tmp/northwind.sql
+  sudo -u postgres psql -q -v ON_ERROR_STOP=1 -d northwind -f /tmp/northwind.sql >/dev/null
+  rm -f /tmp/northwind.sql
+else
+  echo "Northwind ya estaba cargada; no se toca."
+fi
+
+# 4) Usuario de solo lectura.
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d northwind -v lector_pass="$LECTOR_PASS" <<'SQL'
+SELECT 'CREATE ROLE nw_lector LOGIN'
+WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'nw_lector') \gexec
+ALTER ROLE nw_lector WITH PASSWORD :'lector_pass';
+REVOKE CONNECT ON DATABASE northwind FROM PUBLIC;
+GRANT CONNECT ON DATABASE northwind TO nw_lector;
+GRANT USAGE ON SCHEMA public TO nw_lector;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO nw_lector;
+ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT SELECT ON TABLES TO nw_lector;
+SQL
+
+# 5) Firewall: SSH desde la red Host-Only y PostgreSQL solo desde la VM 1.
+ufw allow from "$RED_HOSTONLY" to any port 22 proto tcp
+ufw allow from "$IP_BACKEND" to any port 5432 proto tcp
+ufw --force enable
+ufw status verbose
+
+echo
+sudo -u postgres psql -d northwind -c "SELECT (SELECT count(*) FROM orders) AS facturas, (SELECT count(*) FROM order_details) AS lineas;"
+echo "Listo. En la VM 1 usa:"
+echo "  DATABASE_URL=postgresql://nw_lector:<clave>@${IP_PROPIA}:5432/northwind"

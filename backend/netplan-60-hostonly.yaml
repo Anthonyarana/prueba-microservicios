@@ -1,0 +1,11 @@
+# IP fija de la VM 1 (vm-backend) en la red Host-Only de VirtualBox.
+# 1) Ver el nombre del adaptador Host-Only:   ip -br a     (normalmente enp0s8)
+# 2) Copiar este archivo a la VM:             sudo nano /etc/netplan/60-hostonly.yaml
+# 3) Permisos y aplicar:                       sudo chmod 600 /etc/netplan/60-hostonly.yaml && sudo netplan apply
+network:
+  version: 2
+  ethernets:
+    enp0s8:
+      dhcp4: false
+      addresses:
+        - 192.168.56.10/24

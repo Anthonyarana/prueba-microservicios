@@ -1,0 +1,26 @@
+# VM 1 (192.168.56.10): gateway + facturas-service.
+# Redis (VM 2) y PostgreSQL (VM 3) están en otras máquinas: NO van en este archivo.
+# Las variables salen del archivo .env de esta carpeta (copiar desde .env.example).
+services:
+  gateway:
+    image: nginx:stable-alpine
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      - facturas-service
+    restart: unless-stopped
+
+  facturas-service:
+    build:
+      context: ./facturas-service
+    environment:
+      PORT: "3001"
+      NODE_ENV: production
+      NOMBRE_ENTORNO: VM1
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      CACHE_TTL_SEGUNDOS: ${CACHE_TTL_SEGUNDOS}
+    restart: unless-stopped

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+coverage/
+.env
+.env.local
+*.log
+*.tgz
+.DS_Store
+Thumbs.db
+
+# Northwind descargado para el entorno de desarrollo
+docker-host/init/01-northwind.sql
