@@ -27,9 +27,9 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 **Propósito**: crear los proyectos de frontend y backend sin borrar los `CLAUDE.md` existentes.
 
-- [ ] T001 Crear el proyecto Vite `react-ts` en una carpeta temporal (`npm create vite@latest frontend-tmp -- --template react-ts`) y mover su contenido a `frontend/` sin sobrescribir `frontend/CLAUDE.md`. Quitar el ejemplo de Vite (`src/App.css`, `src/assets/`, el contador de `src/App.tsx`).
-- [ ] T002 Instalar en `frontend/` `@tanstack/react-query`, `tailwindcss` y `@tailwindcss/vite`. Configurar el plugin en `frontend/vite.config.ts` y dejar `frontend/src/index.css` solo con `@import "tailwindcss";`. Confirmar `"strict": true` en `frontend/tsconfig.app.json`.
-- [ ] T003 Crear `frontend/.env.local` con `VITE_USAR_DATOS_PRUEBA=true` y `VITE_API_URL=http://localhost:3001/api`. Declarar ambas variables en `frontend/src/vite-env.d.ts` (`ImportMetaEnv`). Comprobar que `.env.local` está en `.gitignore`.
+- [X] T001 Crear el proyecto Vite `react-ts` en una carpeta temporal (`npm create vite@latest frontend-tmp -- --template react-ts`) y mover su contenido a `frontend/` sin sobrescribir `frontend/CLAUDE.md`. Quitar el ejemplo de Vite (`src/App.css`, `src/assets/`, el contador de `src/App.tsx`).
+- [X] T002 Instalar en `frontend/` `@tanstack/react-query`, `tailwindcss` y `@tailwindcss/vite`. Configurar el plugin en `frontend/vite.config.ts` y dejar `frontend/src/index.css` solo con `@import "tailwindcss";`. Confirmar `"strict": true` en `frontend/tsconfig.app.json`.
+- [X] T003 Crear `frontend/.env.local` con `VITE_USAR_DATOS_PRUEBA=true` y `VITE_API_URL=http://localhost:3001/api`. Declarar ambas variables en `frontend/src/vite-env.d.ts` (`ImportMetaEnv`). Comprobar que `.env.local` está en `.gitignore`.
 - [ ] T004 [P] Generar el proyecto con `npx @nestjs/cli new facturas-service --skip-git --package-manager npm` en una carpeta temporal y mover su contenido a `backend/facturas-service/` sin sobrescribir `CLAUDE.md` ni `.env.example`. Borrar `app.controller.ts`, `app.service.ts` y `app.controller.spec.ts` de ejemplo.
 - [ ] T005 Instalar en `backend/facturas-service/` `pg`, `ioredis`, `class-validator`, `class-transformer` y, como dependencia de desarrollo, `@types/pg`. Activar `"strict": true` en `backend/facturas-service/tsconfig.json`. Comprobar que `npm run build` compila.
 
@@ -41,27 +41,27 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Frontend
 
-- [ ] T006 [P] Crear `frontend/src/tipos/facturas.ts` con `FacturaResumen`, `ListaFacturas`, `CabeceraFactura`, `LineaFactura`, `FacturaDetalle`, `RespuestaSalud`, `Origen = 'redis' | 'postgres' | 'prueba'` y `ConOrigen<T> = { datos: T; origen: Origen; ms: number }`. Campos exactamente como en `data-model.md`; `fechaEnvio: string | null`; `descuento` es una "fracción de 0 a 1".
-- [ ] T007 [P] Crear `frontend/src/utilidades/formato.ts` con estas funciones:
+- [X] T006 [P] Crear `frontend/src/tipos/facturas.ts` con `FacturaResumen`, `ListaFacturas`, `CabeceraFactura`, `LineaFactura`, `FacturaDetalle`, `RespuestaSalud`, `Origen = 'redis' | 'postgres' | 'prueba'` y `ConOrigen<T> = { datos: T; origen: Origen; ms: number }`. Campos exactamente como en `data-model.md`; `fechaEnvio: string | null`; `descuento` es una "fracción de 0 a 1".
+- [X] T007 [P] Crear `frontend/src/utilidades/formato.ts` con estas funciones:
   - `formatearMonto(n)`: 2 decimales y separador de miles, con `Intl.NumberFormat('es-EC', { minimumFractionDigits: 2, maximumFractionDigits: 2 })`.
   - `formatearFecha('YYYY-MM-DD')`: devuelve `dd/mm/aaaa` partiendo el texto, sin crear un `Date`.
   - `formatearDescuento(0.15)`: devuelve `15 %`.
-- [ ] T008 Crear `frontend/src/api/cliente.ts` con `pedir<T>(ruta): Promise<ConOrigen<T>>`:
+- [X] T008 Crear `frontend/src/api/cliente.ts` con `pedir<T>(ruta): Promise<ConOrigen<T>>`:
   - Usa `fetch(import.meta.env.VITE_API_URL + ruta, { cache: 'no-store' })`.
   - Lee `X-Origen-Dato` y `X-Tiempo-Ms`.
   - Convierte los errores a español: 400 usa el `message` del servicio, 404 da "Factura no encontrada" y un fallo de red da "No se pudo conectar con el servicio".
   - Sin `console.log` de datos.
-- [ ] T009 [P] Crear `frontend/src/api/datosDePrueba.ts` con 5 facturas reales de Northwind (las comprueba T046 contra la base):
+- [X] T009 [P] Crear `frontend/src/api/datosDePrueba.ts` con 5 facturas reales de Northwind (las comprueba T046 contra la base):
   - 10248 VINET "Vins et alcools Chevalier", France, 1996-07-04, flete 32.38. Líneas: 11 Queso Cabrales 14×12; 42 Singaporean Hokkien Fried Mee 9.8×10; 72 Mozzarella di Giovanni 34.8×5. Total 440.00.
   - 10249 TOMSP "Toms Spezialitäten", Germany, 1996-07-05, flete 11.61. Líneas: 14 Tofu 18.6×9; 51 Manjimup Dried Apples 42.4×40. Total 1863.40.
   - 10250 HANAR "Hanari Carnes", Brazil, 1996-07-08, flete 65.83. Líneas: 41 Jack's New England Clam Chowder 7.7×10; 51 Manjimup Dried Apples 42.4×35 con descuento 0.15; 65 Louisiana Fiery Hot Pepper Sauce 16.8×15 con descuento 0.15. Total 1552.60.
   - 10251 VICTE "Victuailles en stock", France, 1996-07-08, flete 41.34. Líneas: 22 Gustaf's Knäckebröd 16.8×6 con descuento 0.05; 57 Ravioli Angelo 15.6×15 con descuento 0.05; 65 Louisiana Fiery Hot Pepper Sauce 16.8×20. Total 654.06.
   - 10252 SUPRD "Suprêmes délices", Belgium, 1996-07-09, flete 51.30. Líneas: 20 Sir Rodney's Marmalade 64.8×40 con descuento 0.05; 33 Geitost 2×25 con descuento 0.05; 60 Camembert Pierrot 27.2×40. Total 3597.90.
-- [ ] T010 Crear `frontend/src/api/facturas.ts` con `listarFacturas(pagina, tamano, buscar)`, `obtenerFactura(id)` y `salud()`, que usan `pedir`.
+- [X] T010 Crear `frontend/src/api/facturas.ts` con `listarFacturas(pagina, tamano, buscar)`, `obtenerFactura(id)` y `salud()`, que usan `pedir`.
   - Si `VITE_USAR_DATOS_PRUEBA === 'true'`, responden desde `datosDePrueba.ts`: mismo orden, filtro y paginación que el servicio, `origen: 'prueba'`, `ms: 0`, y un error "Factura no encontrada" para un id inexistente.
   - En ese modo, `salud()` devuelve `entorno: 'prueba'`.
-- [ ] T011 Configurar `frontend/src/main.tsx` con un `QueryClientProvider` (`staleTime: 0`, `gcTime: 0`, `refetchOnWindowFocus: false`, `retry: false`). Crear `frontend/src/App.tsx` con el esqueleto de una sola página: franja arriba, tabla a la izquierda y panel lateral a la derecha (el panel solo aparece con una factura elegida).
-- [ ] T012 [P] Crear `frontend/src/componentes/InsigniaOrigen.tsx`, que recibe `origen` y `ms`:
+- [X] T011 Configurar `frontend/src/main.tsx` con un `QueryClientProvider` (`staleTime: 0`, `gcTime: 0`, `refetchOnWindowFocus: false`, `retry: false`). Crear `frontend/src/App.tsx` con el esqueleto de una sola página: franja arriba, tabla a la izquierda y panel lateral a la derecha (el panel solo aparece con una factura elegida).
+- [X] T012 [P] Crear `frontend/src/componentes/InsigniaOrigen.tsx`, que recibe `origen` y `ms`:
   - "Redis" en naranja, "PostgreSQL" en azul y "Datos de prueba" en gris, cada uno seguido de "· N ms".
   - No usar rojo: en la franja de estado, el rojo significa "caído".
 
@@ -148,13 +148,13 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 - [ ] T026 [US1] Crear `backend/facturas-service/src/facturas/facturas.controller.ts` con `@Controller()` y `@Get()`:
   - Con `@Res({ passthrough: true })` pone `X-Origen-Dato`, `X-Tiempo-Ms` y `Cache-Control: no-store`, y devuelve `datos`.
   - Crear también `facturas.module.ts`.
-- [ ] T027 [US1] Crear `frontend/src/componentes/TablaFacturas.tsx`:
+- [X] T027 [US1] Crear `frontend/src/componentes/TablaFacturas.tsx`:
   - Columnas N.º, Fecha (`formatearFecha`), Cliente, País, Flete y Total (`formatearMonto`, alineado a la derecha).
   - Paginación Anterior/Siguiente con "Página X de Y · N facturas"; Siguiente se desactiva en la última página.
   - Botón "Recargar" (`refetch`) e `InsigniaOrigen` sobre la tabla.
   - Estados "Cargando…", error en español y "No hay facturas que coincidan".
   - Clic en una fila → `onElegir(orderId)`, y la fila elegida queda resaltada.
-- [ ] T028 [US1] Conectar `TablaFacturas` en `frontend/src/App.tsx` con `useQuery(['facturas', pagina, tamano, buscar], ...)` y el estado `pagina` y `facturaElegida`.
+- [X] T028 [US1] Conectar `TablaFacturas` en `frontend/src/App.tsx` con `useQuery(['facturas', pagina, tamano, buscar], ...)` y el estado `pagina` y `facturaElegida`.
 
 **Punto de control**: el listado funciona solo, con datos de prueba (Paso 2) o contra el servicio (Paso 5).
 
@@ -185,7 +185,7 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
   - Si `datos` es `null`, lanza `NotFoundException('Factura no encontrada')`.
   - `totalLineas` es la suma de los `subtotal` con 2 decimales.
 - [ ] T033 [US2] Añadir `@Get(':id')` en `backend/facturas-service/src/facturas/facturas.controller.ts`, con `ParseIntPipe` (mensaje en español) y la comprobación de "entero positivo" (400 si es ≤ 0). Pone las mismas cabeceras que el listado.
-- [ ] T034 [US2] Crear `frontend/src/componentes/DetalleFactura.tsx` (panel lateral):
+- [X] T034 [US2] Crear `frontend/src/componentes/DetalleFactura.tsx` (panel lateral):
   - Cabecera (N.º, fechas, cliente, enviar a, ciudad, país).
   - Tabla de líneas: producto, precio unitario, cantidad, descuento (`formatearDescuento`) y subtotal.
   - Total de líneas y flete por separado.
@@ -212,7 +212,7 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 ### Implementación de la Historia 3
 
 - [ ] T036 [US3] Añadir `escaparPatronLike` en `backend/facturas-service/src/facturas/facturas.repository.ts` y aplicarla al parámetro de `ILIKE` en `listarFacturas` y `contarFacturas`. La coincidencia exacta con `o.order_id::text = $1` usa el texto recortado sin escapar.
-- [ ] T037 [US3] Añadir el buscador en `frontend/src/componentes/TablaFacturas.tsx`:
+- [X] T037 [US3] Añadir el buscador en `frontend/src/componentes/TablaFacturas.tsx`:
   - Un campo de texto y un botón "Buscar"; la búsqueda se ejecuta solo al enviar el formulario (Enter o el botón), nunca al teclear.
   - Al buscar vuelve a la página 1.
   - Botón "Limpiar" que vacía el texto y vuelve al listado completo.
@@ -266,7 +266,7 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
   - Responde siempre 200 con `Cache-Control: no-store`.
   - `host` sale de `hostDeUrl`.
   - Va importado antes que `FacturasModule` en `app.module.ts`.
-- [ ] T043 [US5] Crear `frontend/src/componentes/EstadoMaquinas.tsx`:
+- [X] T043 [US5] Crear `frontend/src/componentes/EstadoMaquinas.tsx`:
   - Usa `useQuery(['salud'], salud, { refetchInterval: 5000 })`.
   - Muestra Host (siempre verde), API (verde si `/salud` responde), Redis y PostgreSQL, con sus ms y la etiqueta del entorno.
   - Si `/salud` falla, marca la API, Redis y PostgreSQL en rojo con "sin respuesta".
