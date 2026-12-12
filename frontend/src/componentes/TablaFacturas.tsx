@@ -103,7 +103,8 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
         >
           Buscar
         </button>
-        {buscar && (
+        {/* Sin resultados, el botón "Limpiar búsqueda" del aviso hace lo mismo: no se repite aquí. */}
+        {buscar && lista?.datos.length !== 0 && (
           <button type="button" onClick={limpiarBusqueda} className={botonSecundario}>
             Limpiar
           </button>

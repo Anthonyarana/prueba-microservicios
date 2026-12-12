@@ -20,10 +20,12 @@ function Indicador({ nombre, rol, direccion, detalle, ok }: Maquina) {
     <li
       className={`flex min-w-0 flex-col gap-0.5 rounded-lg bg-white px-3 py-2 ring-1 ${ok === false ? 'ring-red-200' : 'ring-gray-200'}`}
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${punto}`} aria-hidden="true" />
         <span className="text-sm font-semibold text-gray-900">{nombre}</span>
-        <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">{rol}</span>
+        <span className="whitespace-nowrap rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600">
+          {rol}
+        </span>
         <span className="sr-only">{estado}</span>
       </div>
       <span className="truncate font-mono text-xs text-gray-600" title={direccion}>

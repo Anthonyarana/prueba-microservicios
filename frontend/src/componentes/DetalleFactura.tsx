@@ -115,19 +115,27 @@ export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
                   <th scope="col" className="py-2 pr-2">
                     Producto <span className="normal-case tracking-normal text-gray-400">({detalle.lineas.length})</span>
                   </th>
-                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right">Precio</th>
-                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right">Cant.</th>
-                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right">Desc.</th>
+                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right max-[399px]:hidden">Precio</th>
+                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right max-[399px]:hidden">Cant.</th>
+                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right max-[399px]:hidden">Desc.</th>
                   <th scope="col" className="w-px whitespace-nowrap py-2 pl-2 text-right">Subtotal</th>
                 </tr>
               </thead>
               <tbody>
                 {detalle.lineas.map((l) => (
                   <tr key={l.productId} className="border-b border-gray-100 align-top">
-                    <td className="break-words py-1.5 pr-2">{l.producto}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{formatearMonto(l.precioUnitario)}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{l.cantidad}</td>
-                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-gray-600">
+                    <td className="break-words py-1.5 pr-2">
+                      {l.producto}
+                      {/* En pantallas muy estrechas (< 400 px) precio, cantidad y descuento van debajo del producto. */}
+                      <span className="block text-xs tabular-nums text-gray-500 min-[400px]:hidden">
+                        {formatearMonto(l.precioUnitario)} × {l.cantidad} · desc. {formatearDescuento(l.descuento)}
+                      </span>
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums max-[399px]:hidden">
+                      {formatearMonto(l.precioUnitario)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums max-[399px]:hidden">{l.cantidad}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-gray-600 max-[399px]:hidden">
                       {formatearDescuento(l.descuento)}
                     </td>
                     <td className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums">{formatearMonto(l.subtotal)}</td>
