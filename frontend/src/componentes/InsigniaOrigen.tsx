@@ -5,7 +5,6 @@ import type { Origen } from '../tipos/facturas'
 const estilos: Record<Origen, { texto: string; clases: string }> = {
   redis: { texto: 'Redis', clases: 'bg-orange-100 text-orange-800 ring-orange-300' },
   postgres: { texto: 'PostgreSQL', clases: 'bg-blue-100 text-blue-800 ring-blue-300' },
-  prueba: { texto: 'Datos de prueba', clases: 'bg-gray-100 text-gray-700 ring-gray-300' },
 }
 
 interface Props {

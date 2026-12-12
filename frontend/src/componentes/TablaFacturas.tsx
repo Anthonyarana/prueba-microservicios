@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
 import { listarFacturas } from '../api/facturas'
 import { formatearFecha, formatearMonto } from '../utilidades/formato'
+import { EstadoError } from './EstadoError'
 import { InsigniaOrigen } from './InsigniaOrigen'
 
 const TAMANO_PAGINA = 20
@@ -84,7 +85,11 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
       {consulta.isPending && <p className="py-8 text-center text-sm text-gray-500">Cargando…</p>}
 
       {consulta.isError && (
-        <p className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{consulta.error.message}</p>
+        <EstadoError
+          mensaje={consulta.error.message}
+          onReintentar={() => void consulta.refetch()}
+          reintentando={consulta.isFetching}
+        />
       )}
 
       {lista && lista.datos.length === 0 && (

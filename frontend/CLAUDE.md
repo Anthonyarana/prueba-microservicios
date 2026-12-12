@@ -19,18 +19,15 @@ No agregues otras librerías (ni router, ni librerías de tablas o gráficos) si
 `frontend/.env.local` (no se sube a Git). Cambia según la fase:
 
 ```
-# Sin backend todavía (Paso 2)
-VITE_USAR_DATOS_PRUEBA=true
 # Fase host (servicio en el host)
 VITE_API_URL=http://localhost:3001/api
 # Fase VMs (gateway de la VM 1)
 # VITE_API_URL=http://192.168.56.10/api
 ```
 
-Mientras el backend no exista (Paso 2 de `PLAN.md`), el frontend funciona con **datos de prueba**:
-`VITE_USAR_DATOS_PRUEBA=true` hace que `src/api/facturas.ts` devuelva datos de `src/api/datosDePrueba.ts`
-(5 facturas reales de Northwind, entre ellas la 10248 con sus 3 líneas) con `origen: 'prueba'`.
-Cuando el backend esté listo, se pone en `false` y no cambia nada más.
+El frontend siempre consulta la API: no hay datos de prueba locales. Si la API no responde, la tabla y el
+detalle muestran un estado de error claro con el botón **Reintentar** (`componentes/EstadoError.tsx`), y la
+franja de estado marca la API en rojo.
 
 Todo acceso a la API pasa por **un solo cliente**, `src/api/cliente.ts`, que:
 
@@ -44,12 +41,12 @@ Todo acceso a la API pasa por **un solo cliente**, `src/api/cliente.ts`, que:
 frontend/src/
   api/cliente.ts
   api/facturas.ts          ← listarFacturas(pagina, tamano, buscar), obtenerFactura(id), salud()
-  api/datosDePrueba.ts     ← datos fijos para trabajar antes de tener backend
   tipos/facturas.ts        ← FacturaResumen, FacturaDetalle, LineaFactura, RespuestaSalud (iguales a los DTO)
   componentes/TablaFacturas.tsx
   componentes/DetalleFactura.tsx      ← panel lateral o modal con las líneas
   componentes/InsigniaOrigen.tsx      ← "Redis" / "PostgreSQL" + ms
   componentes/EstadoMaquinas.tsx      ← franja con el estado de host, VM 1, VM 2, VM 3
+  componentes/EstadoError.tsx         ← error de un bloque con botón "Reintentar"
   App.tsx                             ← una sola página
 ```
 

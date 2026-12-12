@@ -50,7 +50,7 @@ npm run start:dev
 
 ```powershell
 cd frontend
-# .env.local: VITE_USAR_DATOS_PRUEBA=false y VITE_API_URL=http://localhost:3001/api
+# .env.local: VITE_API_URL=http://localhost:3001/api
 npm install
 npm run dev
 ```

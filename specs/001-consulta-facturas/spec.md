@@ -197,9 +197,9 @@ caché pasa a rojo mientras la tabla sigue cargando. Al encenderla vuelve a verd
 - **FR-014**: El sistema DEBE ser de solo lectura: ninguna acción del usuario crea, modifica ni borra datos.
 - **FR-015**: El sistema NO DEBE registrar en los logs ni en la consola del navegador nombres de clientes,
   direcciones ni el texto buscado.
-- **FR-016**: Mientras no exista el servicio, la interfaz DEBE poder funcionar con datos de prueba (5 facturas
-  reales de Northwind, entre ellas la 10248 con sus 3 líneas), activados por configuración. En ese modo la insignia
-  dice "Datos de prueba".
+- **FR-016**: La interfaz siempre consulta el servicio (sin datos de prueba locales). Si el servicio no responde,
+  la tabla y el detalle DEBEN mostrar un mensaje de error claro con un botón "Reintentar", y la franja de estado
+  DEBE marcar la API en rojo. (Antes: modo de datos de prueba del Paso 2, retirado al conectar el servicio.)
 - **FR-017**: Todos los textos de la interfaz y los mensajes de error DEBEN estar en español.
 
 ### Entidades clave

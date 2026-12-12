@@ -1,10 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { salud, usarDatosDePrueba } from '../api/facturas'
+import { salud } from '../api/facturas'
 
 interface Componente {
   nombre: string
   detalle: string
-  ok: boolean | null // null = no aplica (datos de prueba)
+  ok: boolean | null // null = todavía comprobando
 }
 
 function Indicador({ nombre, detalle, ok }: Componente) {
@@ -32,15 +32,7 @@ export function EstadoMaquinas() {
   let componentes: Componente[]
   let entorno: string
 
-  if (usarDatosDePrueba) {
-    entorno = 'Datos de prueba (sin servicio)'
-    componentes = [
-      { nombre: 'Host', detalle: 'frontend', ok: true },
-      { nombre: 'API', detalle: 'no se usa', ok: null },
-      { nombre: 'Redis', detalle: 'no se usa', ok: null },
-      { nombre: 'PostgreSQL', detalle: 'no se usa', ok: null },
-    ]
-  } else if (consulta.data) {
+  if (consulta.data) {
     const s = consulta.data.datos
     entorno = `Entorno: ${s.entorno}`
     componentes = [

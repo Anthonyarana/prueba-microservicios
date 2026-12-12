@@ -59,14 +59,14 @@ export interface FacturaDetalle {
 /** Respuesta de GET /api/facturas/salud. */
 export interface RespuestaSalud {
   servicio: string
-  /** 'host' en el Entregable 1, 'VM1' en la fase VMs, 'prueba' con datos de prueba. */
+  /** 'host' en el Entregable 1, 'VM1' en la fase VMs. */
   entorno: string
   redis: { ok: boolean; ms: number | null; host: string }
   postgres: { ok: boolean; ms: number | null; host: string; facturas: number | null }
 }
 
-/** De dónde vino un dato: caché, base de datos o datos de prueba locales. */
-export type Origen = 'redis' | 'postgres' | 'prueba'
+/** De dónde vino un dato: caché (Redis) o base de datos (PostgreSQL). */
+export type Origen = 'redis' | 'postgres'
 
 /** Dato acompañado de su origen y del tiempo de respuesta en milisegundos. */
 export interface ConOrigen<T> {
