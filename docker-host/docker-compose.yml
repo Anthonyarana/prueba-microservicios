@@ -18,7 +18,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD}
       NW_LECTOR_PASSWORD: ${NW_LECTOR_PASSWORD}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:5433:5432"   # 5433 en el host: el 5432 lo usa un PostgreSQL instalado en Windows
     volumes:
       - ./init:/docker-entrypoint-initdb.d:ro   # 01-northwind.sql y 02-usuario-lector.sh (solo la primera vez)
       - pg_dev:/var/lib/postgresql/data

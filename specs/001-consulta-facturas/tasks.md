@@ -67,8 +67,8 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Entorno de datos en el host (Pasos 3–4 de PLAN.md)
 
-- [ ] T013 Comprobar `docker version`, `docker compose version` y `docker run --rm hello-world`. Si falta Docker, dar al usuario las instrucciones del Paso 3 de `PLAN.md` y esperar. No instalarlo.
-- [ ] T014 Descargar `northwind.sql` a `docker-host/init/01-northwind.sql`. El usuario crea `docker-host/.env` desde `.env.example`. Ejecutar `docker compose up -d` en `docker-host/` y verificar:
+- [X] T013 Comprobar `docker version`, `docker compose version` y `docker run --rm hello-world`. Si falta Docker, dar al usuario las instrucciones del Paso 3 de `PLAN.md` y esperar. No instalarlo.
+- [X] T014 Descargar `northwind.sql` a `docker-host/init/01-northwind.sql`. El usuario crea `docker-host/.env` desde `.env.example`. Ejecutar `docker compose up -d` en `docker-host/` y verificar:
   - Con `nw_lector`: `orders` = 830 y `order_details` = 2155.
   - Un `INSERT` con `nw_lector` da "permission denied".
   - `redis-cli ping` responde `PONG`.

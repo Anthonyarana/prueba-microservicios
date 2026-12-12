@@ -5,7 +5,7 @@ Levanta **Redis** y **PostgreSQL con Northwind** en contenedores de Docker Deskt
 
 | Contenedor | Simula | Puerto en el host | Datos |
 |---|---|---|---|
-| `postgres` (postgres:17) | VM 3 | `127.0.0.1:5432` | Base `northwind` + usuario `nw_lector` (solo lectura) |
+| `postgres` (postgres:17) | VM 3 | `127.0.0.1:5433` (el 5432 lo usa un PostgreSQL local de Windows) | Base `northwind` + usuario `nw_lector` (solo lectura) |
 | `redis` (redis:7-alpine) | VM 2 | `127.0.0.1:6379` | Caché con contraseña |
 
 Esta carpeta es solo para el host: **no se usa en las VMs**.

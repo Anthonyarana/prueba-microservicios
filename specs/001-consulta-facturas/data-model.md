@@ -68,7 +68,7 @@ Relaciones: `orders 1—N order_details`, `orders N—1 customers`, `order_detai
 | `servicio` | string | `"facturas-service"` |
 | `entorno` | string | `"host"` (fase VMs: `"VM1"`) |
 | `redis` | `{ ok: boolean, ms: number \| null, host: string }` | `{ ok: true, ms: 1, host: "localhost:6379" }` |
-| `postgres` | `{ ok: boolean, ms: number \| null, host: string, facturas: number \| null }` | `{ ok: true, ms: 4, host: "localhost:5432", facturas: 830 }` |
+| `postgres` | `{ ok: boolean, ms: number \| null, host: string, facturas: number \| null }` | `{ ok: true, ms: 4, host: "localhost:5433", facturas: 830 }` |
 
 `host` nunca incluye usuario ni contraseña.
 

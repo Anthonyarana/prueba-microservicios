@@ -74,7 +74,7 @@ Estado de los componentes. Siempre responde **200** mientras la API esté viva, 
   "servicio": "facturas-service",
   "entorno": "host",
   "redis":    { "ok": true, "ms": 1, "host": "localhost:6379" },
-  "postgres": { "ok": true, "ms": 4, "host": "localhost:5432", "facturas": 830 }
+  "postgres": { "ok": true, "ms": 4, "host": "localhost:5433", "facturas": 830 }
 }
 ```
 

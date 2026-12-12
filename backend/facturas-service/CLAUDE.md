@@ -5,7 +5,7 @@ en PostgreSQL (base `northwind`) con caché en Redis (patrón cache-aside).
 
 | Entorno | Corre en | PostgreSQL | Redis |
 |---|---|---|---|
-| Desarrollo | Host, `npm run start:dev`, puerto 3001 | `localhost:5432` (Docker Desktop) | `localhost:6379` (Docker Desktop) |
+| Desarrollo | Host, `npm run start:dev`, puerto 3001 | `localhost:5433` (Docker Desktop) | `localhost:6379` (Docker Desktop) |
 | Laboratorio | VM 1, contenedor detrás de Nginx | `192.168.56.12:5432` (VM 3) | `192.168.56.11:6379` (VM 2) |
 
 El código es el mismo: solo cambian las variables de entorno.
@@ -39,7 +39,7 @@ backend/facturas-service/
 | Variable | Desarrollo (host) | Laboratorio (VM 1) |
 |---|---|---|
 | `PORT` | `3001` | `3001` |
-| `DATABASE_URL` | `postgresql://nw_lector:<clave>@localhost:5432/northwind` | `postgresql://nw_lector:<clave>@192.168.56.12:5432/northwind` |
+| `DATABASE_URL` | `postgresql://nw_lector:<clave>@localhost:5433/northwind` | `postgresql://nw_lector:<clave>@192.168.56.12:5432/northwind` |
 | `REDIS_URL` | `redis://:<clave>@localhost:6379` | `redis://:<clave>@192.168.56.11:6379` |
 | `CORS_ORIGIN` | `http://localhost:5173` | `http://localhost:5173` |
 | `CACHE_TTL_SEGUNDOS` | `60` | `60` |
