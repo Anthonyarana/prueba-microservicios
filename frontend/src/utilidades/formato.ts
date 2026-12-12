@@ -22,3 +22,8 @@ export function formatearFecha(fecha: string | null): string {
 export function formatearDescuento(fraccion: number): string {
   return `${Math.round(fraccion * 100)} %`
 }
+
+/** 1 → "1 factura", 830 → "830 facturas" (con separador de miles). */
+export function contarFacturas(n: number): string {
+  return `${n.toLocaleString('es-EC')} ${n === 1 ? 'factura' : 'facturas'}`
+}

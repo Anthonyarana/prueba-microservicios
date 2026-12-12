@@ -19,6 +19,15 @@ export class ErrorApi extends Error {
 
 const urlBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 
+/** host:puerto de la API, tomado de VITE_API_URL (para la franja de estado). */
+export const hostApi = (() => {
+  try {
+    return new URL(urlBase).host
+  } catch {
+    return 'sin configurar'
+  }
+})()
+
 function leerOrigen(valor: string | null): Origen {
   return valor === 'redis' ? 'redis' : 'postgres'
 }

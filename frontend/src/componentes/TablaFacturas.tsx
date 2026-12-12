@@ -1,7 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type KeyboardEvent } from 'react'
 import { listarFacturas } from '../api/facturas'
-import { formatearFecha, formatearMonto } from '../utilidades/formato'
+import { contarFacturas, formatearFecha, formatearMonto } from '../utilidades/formato'
+import { BotonRecargar } from './BotonRecargar'
 import { EstadoError } from './EstadoError'
 import { InsigniaOrigen } from './InsigniaOrigen'
 
@@ -12,8 +13,26 @@ interface Props {
   onElegir: (orderId: number) => void
 }
 
-// Tabla de facturas: paginación de 20 en 20, búsqueda con Enter o "Buscar", botón "Recargar"
+// Filas grises del mismo alto que las reales mientras llega la primera respuesta (sin animación).
+function FilasCargando() {
+  return (
+    <div aria-hidden="true" className="flex flex-col">
+      {Array.from({ length: 8 }, (_, i) => (
+        <div key={i} className="flex h-[33px] items-center gap-4 border-b border-gray-100 px-2">
+          <span className="h-3 w-12 rounded bg-gray-200" />
+          <span className="hidden h-3 w-20 rounded bg-gray-200 sm:block" />
+          <span className="h-3 flex-1 rounded bg-gray-200" />
+          <span className="h-3 w-16 rounded bg-gray-200" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+// Tabla de facturas: paginación de 20 en 20, búsqueda con Enter o "Buscar", un botón "Recargar"
 // e insignia con el origen y el tiempo de la última petición.
+// En pantallas estrechas se ocultan País y Flete, y la fecha pasa debajo del cliente: N.º, Cliente y Total
+// siempre caben sin desplazamiento lateral.
 export function TablaFacturas({ facturaElegida, onElegir }: Props) {
   const [pagina, setPagina] = useState(1)
   const [texto, setTexto] = useState('')
@@ -40,49 +59,58 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
     setPagina(1)
   }
 
+  function teclaEnFila(evento: KeyboardEvent<HTMLTableRowElement>, orderId: number) {
+    if (evento.key === 'Enter' || evento.key === ' ') {
+      evento.preventDefault()
+      onElegir(orderId)
+    }
+  }
+
+  const botonSecundario =
+    'rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-40'
+
   return (
-    <section className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-semibold text-gray-800">Facturas</h2>
+    <section
+      aria-labelledby="titulo-facturas"
+      className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 id="titulo-facturas" className="text-lg font-semibold text-gray-900">
+            Facturas
+          </h2>
+          <p className="text-xs text-gray-500">Origen y tiempo de la última consulta</p>
+        </div>
         <div className="flex items-center gap-2">
-          {consulta.isFetching && <span className="text-xs text-gray-500">Consultando…</span>}
           {consulta.data && <InsigniaOrigen origen={consulta.data.origen} ms={consulta.data.ms} />}
-          <button
-            type="button"
-            onClick={() => void consulta.refetch()}
-            disabled={consulta.isFetching}
-            className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-          >
-            Recargar
-          </button>
+          <BotonRecargar onClick={() => void consulta.refetch()} cargando={consulta.isFetching} />
         </div>
       </div>
 
-      <form onSubmit={enviarBusqueda} className="flex flex-wrap gap-2">
+      <form onSubmit={enviarBusqueda} role="search" className="flex flex-wrap gap-2">
         <input
           type="search"
           value={texto}
           onChange={(e) => setTexto(e.target.value)}
           maxLength={100}
-          placeholder="Buscar por cliente o número de orden"
+          placeholder="Cliente o N.º de orden"
           aria-label="Buscar por cliente o número de orden"
-          className="min-w-60 flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none"
+          className="min-w-0 flex-1 basis-48 rounded-lg border border-gray-300 px-3 py-1.5 text-sm focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200"
         />
-        <button type="submit" className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-500">
+        <button
+          type="submit"
+          className="rounded-lg bg-blue-600 px-3 py-1.5 text-sm font-medium text-white transition-colors duration-150 hover:bg-blue-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+        >
           Buscar
         </button>
         {buscar && (
-          <button
-            type="button"
-            onClick={limpiarBusqueda}
-            className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50"
-          >
+          <button type="button" onClick={limpiarBusqueda} className={botonSecundario}>
             Limpiar
           </button>
         )}
       </form>
 
-      {consulta.isPending && <p className="py-8 text-center text-sm text-gray-500">Cargando…</p>}
+      {consulta.isPending && <FilasCargando />}
 
       {consulta.isError && (
         <EstadoError
@@ -93,66 +121,107 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
       )}
 
       {lista && lista.datos.length === 0 && (
-        <p className="py-8 text-center text-sm text-gray-500">No hay facturas que coincidan</p>
+        <div className="flex flex-col items-center gap-2 rounded-lg bg-gray-50 px-4 py-10 text-center ring-1 ring-gray-200">
+          <p className="text-sm font-medium text-gray-800">
+            {buscar ? (
+              <>
+                Sin resultados para <span className="break-all">«{buscar}»</span>
+              </>
+            ) : (
+              'No hay facturas en esta página'
+            )}
+          </p>
+          <p className="text-xs text-gray-500">Busca por parte del nombre del cliente o por el número exacto de la orden.</p>
+          {buscar && (
+            <button type="button" onClick={limpiarBusqueda} className={botonSecundario}>
+              Limpiar búsqueda
+            </button>
+          )}
+        </div>
       )}
 
       {lista && lista.datos.length > 0 && (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
+            <caption className="sr-only">Facturas de Northwind. Pulsa una fila para ver su detalle.</caption>
             <thead>
               <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
-                <th className="px-2 py-2">N.º</th>
-                <th className="px-2 py-2">Fecha</th>
-                <th className="px-2 py-2">Cliente</th>
-                <th className="px-2 py-2">País</th>
-                <th className="px-2 py-2 text-right">Flete</th>
-                <th className="px-2 py-2 text-right">Total</th>
+                <th scope="col" className="w-16 px-2 py-2 text-right">N.º</th>
+                <th scope="col" className="hidden w-28 px-2 py-2 sm:table-cell">Fecha</th>
+                <th scope="col" className="px-2 py-2">Cliente</th>
+                <th scope="col" className="hidden px-2 py-2 md:table-cell">País</th>
+                <th scope="col" className="hidden w-24 px-2 py-2 text-right sm:table-cell">Flete</th>
+                <th scope="col" className="w-28 px-2 py-2 text-right">Total</th>
               </tr>
             </thead>
             <tbody>
-              {lista.datos.map((f) => (
-                <tr
-                  key={f.orderId}
-                  onClick={() => onElegir(f.orderId)}
-                  className={`cursor-pointer border-b border-gray-100 hover:bg-blue-50 ${
-                    f.orderId === facturaElegida ? 'bg-blue-100 font-medium' : ''
-                  }`}
-                >
-                  <td className="px-2 py-1.5 tabular-nums">{f.orderId}</td>
-                  <td className="px-2 py-1.5 tabular-nums">{formatearFecha(f.fecha)}</td>
-                  <td className="px-2 py-1.5">{f.cliente}</td>
-                  <td className="px-2 py-1.5">{f.pais}</td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">{formatearMonto(f.flete)}</td>
-                  <td className="px-2 py-1.5 text-right tabular-nums">{formatearMonto(f.total)}</td>
-                </tr>
-              ))}
+              {lista.datos.map((f) => {
+                const elegida = f.orderId === facturaElegida
+                return (
+                  <tr
+                    key={f.orderId}
+                    tabIndex={0}
+                    aria-selected={elegida}
+                    aria-label={`Factura ${f.orderId}, ver detalle`}
+                    onClick={() => onElegir(f.orderId)}
+                    onKeyDown={(e) => teclaEnFila(e, f.orderId)}
+                    className={`cursor-pointer border-b border-gray-100 align-top transition-colors duration-150 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-blue-600 ${
+                      elegida ? 'bg-blue-50 shadow-[inset_3px_0_0_var(--color-blue-600)]' : 'hover:bg-gray-50'
+                    }`}
+                  >
+                    <td className={`px-2 py-1.5 text-right tabular-nums ${elegida ? 'font-semibold text-blue-800' : 'text-gray-700'}`}>
+                      {f.orderId}
+                    </td>
+                    <td className="hidden whitespace-nowrap px-2 py-1.5 tabular-nums text-gray-700 sm:table-cell">
+                      {formatearFecha(f.fecha)}
+                    </td>
+                    <td className="px-2 py-1.5">
+                      <span className={`block break-words ${elegida ? 'font-semibold text-gray-900' : 'text-gray-900'}`}>
+                        {f.cliente}
+                      </span>
+                      <span className="block text-xs tabular-nums text-gray-500 sm:hidden">
+                        {formatearFecha(f.fecha)} · {f.pais}
+                      </span>
+                    </td>
+                    <td className="hidden px-2 py-1.5 text-gray-700 md:table-cell">{f.pais}</td>
+                    <td className="hidden whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-gray-700 sm:table-cell">
+                      {formatearMonto(f.flete)}
+                    </td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right font-medium tabular-nums text-gray-900">
+                      {formatearMonto(f.total)}
+                    </td>
+                  </tr>
+                )
+              })}
             </tbody>
           </table>
         </div>
       )}
 
-      {lista && (
-        <div className="flex items-center justify-between text-sm text-gray-600">
+      {lista && lista.datos.length > 0 && (
+        <nav aria-label="Paginación" className="flex items-center justify-between gap-2 text-sm text-gray-600">
           <button
             type="button"
             onClick={() => setPagina((p) => p - 1)}
             disabled={pagina <= 1 || consulta.isFetching}
-            className="rounded-lg border border-gray-300 px-3 py-1 hover:bg-gray-50 disabled:opacity-40"
+            className={botonSecundario}
           >
             Anterior
           </button>
-          <span>
-            Página {pagina} de {totalPaginas} · {lista.total} facturas
+          <span className="text-center tabular-nums">
+            Página {pagina} de {totalPaginas}
+            <span className="hidden sm:inline"> · </span>
+            <span className="block sm:inline">{contarFacturas(lista.total)}</span>
           </span>
           <button
             type="button"
             onClick={() => setPagina((p) => p + 1)}
             disabled={pagina >= totalPaginas || consulta.isFetching}
-            className="rounded-lg border border-gray-300 px-3 py-1 hover:bg-gray-50 disabled:opacity-40"
+            className={botonSecundario}
           >
             Siguiente
           </button>
-        </div>
+        </nav>
       )}
     </section>
   )

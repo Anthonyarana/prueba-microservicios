@@ -1,6 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
+import { useEffect, useRef } from 'react'
 import { obtenerFactura } from '../api/facturas'
 import { formatearDescuento, formatearFecha, formatearMonto } from '../utilidades/formato'
+import { BotonRecargar } from './BotonRecargar'
 import { EstadoError } from './EstadoError'
 import { InsigniaOrigen } from './InsigniaOrigen'
 
@@ -11,109 +13,141 @@ interface Props {
   onCerrar: () => void
 }
 
-// Panel lateral con la cabecera y las líneas (order_details) de la factura elegida.
+// Detalle de la factura elegida (cabecera + líneas de order_details).
+// - Escritorio (lg): panel lateral fijo al desplazar la página; las líneas se desplazan dentro del panel y la
+//   cabecera (con Recargar) y los totales quedan siempre a la vista.
+// - Móvil: hoja a pantalla completa, con Cerrar arriba. Escape también la cierra.
 export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
   const consulta = useQuery({
     queryKey: ['factura', orderId, apertura],
     queryFn: () => obtenerFactura(orderId),
   })
+  const botonCerrar = useRef<HTMLButtonElement>(null)
+
+  // Al abrir, el foco va al panel (útil con teclado y en móvil); Escape cierra.
+  useEffect(() => {
+    botonCerrar.current?.focus({ preventScroll: true })
+  }, [orderId, apertura])
+
+  useEffect(() => {
+    const alPulsar = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') onCerrar()
+    }
+    window.addEventListener('keydown', alPulsar)
+    return () => window.removeEventListener('keydown', alPulsar)
+  }, [onCerrar])
 
   const detalle = consulta.data?.datos
 
   return (
-    <aside className="flex w-full flex-col gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200 lg:w-[30rem] lg:shrink-0">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-semibold text-gray-800">Factura {orderId}</h2>
+    <aside
+      key={apertura}
+      aria-labelledby="titulo-detalle"
+      className="animar-aparicion fixed inset-0 z-40 flex flex-col bg-white lg:sticky lg:inset-auto lg:top-4 lg:z-auto lg:max-h-[calc(100vh-2rem)] lg:w-[32rem] lg:shrink-0 lg:rounded-xl lg:shadow-sm lg:ring-1 lg:ring-gray-200 xl:w-[36rem]"
+    >
+      <header className="flex flex-wrap items-start justify-between gap-2 border-b border-gray-100 p-4">
+        <div>
+          <h2 id="titulo-detalle" className="text-lg font-semibold text-gray-900">
+            Factura <span className="tabular-nums">{orderId}</span>
+          </h2>
+          <p className="text-xs text-gray-500">Origen y tiempo de la última consulta</p>
+        </div>
         <div className="flex items-center gap-2">
-          {consulta.isFetching && <span className="text-xs text-gray-500">Consultando…</span>}
           {consulta.data && <InsigniaOrigen origen={consulta.data.origen} ms={consulta.data.ms} />}
+          <BotonRecargar onClick={() => void consulta.refetch()} cargando={consulta.isFetching} />
           <button
-            type="button"
-            onClick={() => void consulta.refetch()}
-            disabled={consulta.isFetching}
-            className="rounded-lg bg-gray-800 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-          >
-            Recargar
-          </button>
-          <button
+            ref={botonCerrar}
             type="button"
             onClick={onCerrar}
             aria-label="Cerrar detalle"
-            className="rounded-lg border border-gray-300 px-2 py-1.5 text-sm text-gray-600 hover:bg-gray-50"
+            title="Cerrar (Esc)"
+            className="rounded-lg border border-gray-300 px-2.5 py-1.5 text-sm text-gray-600 transition-colors duration-150 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
           >
             ✕
           </button>
         </div>
-      </div>
+      </header>
 
-      {consulta.isPending && <p className="py-8 text-center text-sm text-gray-500">Cargando…</p>}
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        {consulta.isPending && (
+          <div aria-hidden="true" className="flex flex-col gap-2 py-2">
+            {Array.from({ length: 5 }, (_, i) => (
+              <span key={i} className="h-3 rounded bg-gray-200" />
+            ))}
+          </div>
+        )}
 
-      {consulta.isError && (
-        <EstadoError
-          mensaje={consulta.error.message}
-          onReintentar={() => void consulta.refetch()}
-          reintentando={consulta.isFetching}
-        />
-      )}
+        {consulta.isError && (
+          <EstadoError
+            mensaje={consulta.error.message}
+            onReintentar={() => void consulta.refetch()}
+            reintentando={consulta.isFetching}
+          />
+        )}
 
-      {detalle && (
-        <>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-            <dt className="text-gray-500">Fecha</dt>
-            <dd>{formatearFecha(detalle.factura.fecha)}</dd>
-            <dt className="text-gray-500">Requerida</dt>
-            <dd>{formatearFecha(detalle.factura.fechaRequerida)}</dd>
-            <dt className="text-gray-500">Enviada</dt>
-            <dd>{formatearFecha(detalle.factura.fechaEnvio)}</dd>
-            <dt className="text-gray-500">Cliente</dt>
-            <dd>
-              {detalle.factura.cliente} <span className="text-gray-400">({detalle.factura.clienteId})</span>
-            </dd>
-            <dt className="text-gray-500">Enviar a</dt>
-            <dd>
-              {detalle.factura.enviarA}, {detalle.factura.ciudad} ({detalle.factura.pais})
-            </dd>
-          </dl>
+        {detalle && (
+          <>
+            <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+              <dt className="text-gray-500">Fecha</dt>
+              <dd className="tabular-nums">{formatearFecha(detalle.factura.fecha)}</dd>
+              <dt className="text-gray-500">Requerida</dt>
+              <dd className="tabular-nums">{formatearFecha(detalle.factura.fechaRequerida)}</dd>
+              <dt className="text-gray-500">Enviada</dt>
+              <dd className="tabular-nums">
+                {detalle.factura.fechaEnvio ? formatearFecha(detalle.factura.fechaEnvio) : 'Pendiente de envío'}
+              </dd>
+              <dt className="text-gray-500">Cliente</dt>
+              <dd className="break-words">
+                {detalle.factura.cliente} <span className="text-gray-400">({detalle.factura.clienteId})</span>
+              </dd>
+              <dt className="text-gray-500">Enviar a</dt>
+              <dd className="break-words">
+                {detalle.factura.enviarA}, {detalle.factura.ciudad} ({detalle.factura.pais})
+              </dd>
+            </dl>
 
-          <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead>
+              <caption className="sr-only">
+                Líneas de la factura {orderId}: {detalle.lineas.length}
+              </caption>
+              <thead className="sticky top-0 bg-white">
                 <tr className="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
-                  <th className="px-2 py-2">Producto</th>
-                  <th className="px-2 py-2 text-right">Precio</th>
-                  <th className="px-2 py-2 text-right">Cant.</th>
-                  <th className="px-2 py-2 text-right">Desc.</th>
-                  <th className="px-2 py-2 text-right">Subtotal</th>
+                  <th scope="col" className="py-2 pr-2">
+                    Producto <span className="normal-case tracking-normal text-gray-400">({detalle.lineas.length})</span>
+                  </th>
+                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right">Precio</th>
+                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right">Cant.</th>
+                  <th scope="col" className="w-px whitespace-nowrap px-2 py-2 text-right">Desc.</th>
+                  <th scope="col" className="w-px whitespace-nowrap py-2 pl-2 text-right">Subtotal</th>
                 </tr>
               </thead>
               <tbody>
                 {detalle.lineas.map((l) => (
-                  <tr key={l.productId} className="border-b border-gray-100">
-                    <td className="px-2 py-1.5">{l.producto}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{formatearMonto(l.precioUnitario)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{l.cantidad}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{formatearDescuento(l.descuento)}</td>
-                    <td className="px-2 py-1.5 text-right tabular-nums">{formatearMonto(l.subtotal)}</td>
+                  <tr key={l.productId} className="border-b border-gray-100 align-top">
+                    <td className="break-words py-1.5 pr-2">{l.producto}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{formatearMonto(l.precioUnitario)}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums">{l.cantidad}</td>
+                    <td className="whitespace-nowrap px-2 py-1.5 text-right tabular-nums text-gray-600">
+                      {formatearDescuento(l.descuento)}
+                    </td>
+                    <td className="whitespace-nowrap py-1.5 pl-2 text-right tabular-nums">{formatearMonto(l.subtotal)}</td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot>
-                <tr className="font-semibold">
-                  <td className="px-2 pt-2" colSpan={4}>
-                    Total
-                  </td>
-                  <td className="px-2 pt-2 text-right tabular-nums">{formatearMonto(detalle.totalLineas)}</td>
-                </tr>
-                <tr className="text-gray-600">
-                  <td className="px-2" colSpan={4}>
-                    Flete (aparte)
-                  </td>
-                  <td className="px-2 text-right tabular-nums">{formatearMonto(detalle.factura.flete)}</td>
-                </tr>
-              </tfoot>
             </table>
-          </div>
-        </>
+          </>
+        )}
+      </div>
+
+      {detalle && (
+        <footer className="border-t border-gray-200 px-4 py-3 text-sm">
+          <dl className="grid grid-cols-[1fr_auto] gap-y-1">
+            <dt className="font-semibold text-gray-900">Total</dt>
+            <dd className="text-right font-semibold tabular-nums text-gray-900">{formatearMonto(detalle.totalLineas)}</dd>
+            <dt className="text-gray-600">Flete (aparte)</dt>
+            <dd className="text-right tabular-nums text-gray-600">{formatearMonto(detalle.factura.flete)}</dd>
+          </dl>
+        </footer>
       )}
     </aside>
   )

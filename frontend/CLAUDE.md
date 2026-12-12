@@ -43,10 +43,11 @@ frontend/src/
   api/facturas.ts          ← listarFacturas(pagina, tamano, buscar), obtenerFactura(id), salud()
   tipos/facturas.ts        ← FacturaResumen, FacturaDetalle, LineaFactura, RespuestaSalud (iguales a los DTO)
   componentes/TablaFacturas.tsx
-  componentes/DetalleFactura.tsx      ← panel lateral o modal con las líneas
+  componentes/DetalleFactura.tsx      ← panel lateral fijo (escritorio) u hoja a pantalla completa (móvil)
   componentes/InsigniaOrigen.tsx      ← "Redis" / "PostgreSQL" + ms
   componentes/EstadoMaquinas.tsx      ← franja con el estado de host, VM 1, VM 2, VM 3
   componentes/EstadoError.tsx         ← error de un bloque con botón "Reintentar"
+  componentes/BotonRecargar.tsx       ← el único "Recargar" de cada bloque ("Recargando…" sin mover nada)
   App.tsx                             ← una sola página
 ```
 
