@@ -30,8 +30,8 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 - [X] T001 Crear el proyecto Vite `react-ts` en una carpeta temporal (`npm create vite@latest frontend-tmp -- --template react-ts`) y mover su contenido a `frontend/` sin sobrescribir `frontend/CLAUDE.md`. Quitar el ejemplo de Vite (`src/App.css`, `src/assets/`, el contador de `src/App.tsx`).
 - [X] T002 Instalar en `frontend/` `@tanstack/react-query`, `tailwindcss` y `@tailwindcss/vite`. Configurar el plugin en `frontend/vite.config.ts` y dejar `frontend/src/index.css` solo con `@import "tailwindcss";`. Confirmar `"strict": true` en `frontend/tsconfig.app.json`.
 - [X] T003 Crear `frontend/.env.local` con `VITE_USAR_DATOS_PRUEBA=true` y `VITE_API_URL=http://localhost:3001/api`. Declarar ambas variables en `frontend/src/vite-env.d.ts` (`ImportMetaEnv`). Comprobar que `.env.local` está en `.gitignore`.
-- [ ] T004 [P] Generar el proyecto con `npx @nestjs/cli new facturas-service --skip-git --package-manager npm` en una carpeta temporal y mover su contenido a `backend/facturas-service/` sin sobrescribir `CLAUDE.md` ni `.env.example`. Borrar `app.controller.ts`, `app.service.ts` y `app.controller.spec.ts` de ejemplo.
-- [ ] T005 Instalar en `backend/facturas-service/` `pg`, `ioredis`, `class-validator`, `class-transformer` y, como dependencia de desarrollo, `@types/pg`. Activar `"strict": true` en `backend/facturas-service/tsconfig.json`. Comprobar que `npm run build` compila.
+- [X] T004 [P] Generar el proyecto con `npx @nestjs/cli new facturas-service --skip-git --package-manager npm` en una carpeta temporal y mover su contenido a `backend/facturas-service/` sin sobrescribir `CLAUDE.md` ni `.env.example`. Borrar `app.controller.ts`, `app.service.ts` y `app.controller.spec.ts` de ejemplo.
+- [X] T005 Instalar en `backend/facturas-service/` `pg`, `ioredis`, `class-validator`, `class-transformer` y, como dependencia de desarrollo, `@types/pg`. Activar `"strict": true` en `backend/facturas-service/tsconfig.json`. Comprobar que `npm run build` compila.
 
 ---
 
@@ -76,29 +76,29 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Backend
 
-- [ ] T015 Crear `backend/facturas-service/src/config/configuracion.ts`:
+- [X] T015 Crear `backend/facturas-service/src/config/configuracion.ts`:
   - Si existe `.env`, llama a `process.loadEnvFile('.env')`.
   - Valida `PORT`, `DATABASE_URL`, `REDIS_URL`, `CORS_ORIGIN`, `CACHE_TTL_SEGUNDOS` (entero > 0) y `NOMBRE_ENTORNO`. Si falta una, lanza `Error("Falta la variable de entorno X")`.
   - Exporta un objeto tipado y `hostDeUrl(url)`, que devuelve `host:puerto` sin credenciales.
-- [ ] T016 [P] Crear `backend/facturas-service/src/postgres/postgres.service.ts` y `postgres.module.ts` (global):
+- [X] T016 [P] Crear `backend/facturas-service/src/postgres/postgres.service.ts` y `postgres.module.ts` (global):
   - `Pool` con `max: 10` y `connectionTimeoutMillis: 3000`.
   - `types.setTypeParser(1082, v => v)` para que `date` llegue como texto.
   - `consultar<T>(sql, params)` y cierre en `onModuleDestroy`.
-- [ ] T017 [P] Crear `backend/facturas-service/src/redis/redis.service.ts` y `redis.module.ts` (global):
+- [X] T017 [P] Crear `backend/facturas-service/src/redis/redis.service.ts` y `redis.module.ts` (global):
   - `ioredis` con `maxRetriesPerRequest: 1`, `enableOfflineQueue: false` y `connectTimeout: 1000`.
   - Escucha el evento `error` y registra una sola advertencia por caída, sin URL ni contraseña.
   - Expone `get`, `set(clave, valor, ttl)` (con `EX`) y `ping`. Prohibidos `FLUSHALL`, `KEYS` y `CONFIG`.
-- [ ] T018 Crear `backend/facturas-service/src/cache/cache.service.ts` y `cache.module.ts` con `obtenerOCargar<T>(clave, ttl, cargador, esVacio?)`:
+- [X] T018 Crear `backend/facturas-service/src/cache/cache.service.ts` y `cache.module.ts` con `obtenerOCargar<T>(clave, ttl, cargador, esVacio?)`:
   - Hit: `{ datos: JSON.parse, origen: 'redis' }`.
   - Miss: ejecuta el cargador y guarda con TTL solo si el resultado no es vacío; devuelve `origen: 'postgres'`.
   - Error de Redis en `get` o `set`: registra una advertencia **sin la clave** y sigue con el cargador.
-- [ ] T019 [P] Crear la prueba `backend/facturas-service/test/cache.service.spec.ts` con `RedisService` simulado. Casos:
+- [X] T019 [P] Crear la prueba `backend/facturas-service/test/cache.service.spec.ts` con `RedisService` simulado. Casos:
   - Hit devuelve `redis`.
   - Miss devuelve `postgres` y llama a `set` con el TTL.
   - Si `get` lanza un error, devuelve `postgres` sin error.
   - Si `set` lanza un error, devuelve `postgres`.
   - Un resultado vacío no llama a `set`.
-- [ ] T020 Configurar `backend/facturas-service/src/main.ts`:
+- [X] T020 Configurar `backend/facturas-service/src/main.ts`:
   - `setGlobalPrefix('api/facturas')`.
   - `enableCors({ origin: CORS_ORIGIN, exposedHeaders: ['X-Origen-Dato','X-Tiempo-Ms'] })`.
   - `ValidationPipe({ transform: true, whitelist: true, forbidNonWhitelisted: true })`.
@@ -118,34 +118,34 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Pruebas de la Historia 1
 
-- [ ] T021 [P] [US1] Crear `backend/facturas-service/test/facturas.e2e-spec.ts`, con `PostgresService` y `RedisService` simulados. Casos:
+- [X] T021 [P] [US1] Crear `backend/facturas-service/test/facturas.e2e-spec.ts`, con `PostgresService` y `RedisService` simulados. Casos:
   - `GET /api/facturas` → 200 con `{ datos, total, pagina: 1, tamano: 20 }`, `X-Origen-Dato`, `X-Tiempo-Ms` y `Cache-Control: no-store`.
   - `pagina=0`, `tamano=0` y `tamano=101` → 400.
   - Una página fuera de rango → 200 con `datos: []` y el total real, sin llamar a `set`.
-- [ ] T022 [P] [US1] Crear `backend/facturas-service/test/facturas.repository.spec.ts`. Casos:
+- [X] T022 [P] [US1] Crear `backend/facturas-service/test/facturas.repository.spec.ts`. Casos:
   - `aDosDecimales` convierte `"440.00"` a `440` y `32.38` (real) a `32.38`.
   - El mapeo de una fila SQL produce un `FacturaResumen` con los nombres de `data-model.md`.
 
 ### Implementación de la Historia 1
 
-- [ ] T023 [P] [US1] Crear `backend/facturas-service/src/facturas/dto/listar-facturas-query.dto.ts` con `class-validator` y `class-transformer`:
+- [X] T023 [P] [US1] Crear `backend/facturas-service/src/facturas/dto/listar-facturas-query.dto.ts` con `class-validator` y `class-transformer`:
   - "`pagina` entero ≥ 1, por defecto 1".
   - "`tamano` entero 1–100, por defecto 20".
   - "`buscar` texto ≤ 100 caracteres; se recorta; vacío = sin filtro".
   - Mensajes en español.
 
   Crear también `factura-resumen.dto.ts` (`FacturaResumenDto`, `ListaFacturasDto`).
-- [ ] T024 [US1] Crear `backend/facturas-service/src/facturas/facturas.repository.ts`:
+- [X] T024 [US1] Crear `backend/facturas-service/src/facturas/facturas.repository.ts`:
   - `listarFacturas(buscar | null, limite, desplazamiento)` con el SQL de referencia de `backend/facturas-service/CLAUDE.md`. Agrega `ILIKE ... ESCAPE '\'` y devuelve `clienteId`.
   - `contarFacturas(buscar | null)` con `SELECT count(*)` de `orders` unida a `customers` y el mismo `WHERE`.
   - `aDosDecimales` exportada.
   - Solo `SELECT` parametrizados.
-- [ ] T025 [US1] Crear `backend/facturas-service/src/facturas/facturas.service.ts` con `listar(query)`:
+- [X] T025 [US1] Crear `backend/facturas-service/src/facturas/facturas.service.ts` con `listar(query)`:
   - Normaliza `buscar` (recorte y minúsculas para la clave; `null` si queda vacío).
   - Clave `fact:lista:p{pagina}:t{tamano}:q{buscar}`.
   - `obtenerOCargar` con el cargador `{ datos, total, pagina, tamano }`, considerado vacío si `datos.length === 0`.
   - Mide los `ms` con `performance.now()` y devuelve `{ datos, origen, ms }`.
-- [ ] T026 [US1] Crear `backend/facturas-service/src/facturas/facturas.controller.ts` con `@Controller()` y `@Get()`:
+- [X] T026 [US1] Crear `backend/facturas-service/src/facturas/facturas.controller.ts` con `@Controller()` y `@Get()`:
   - Con `@Res({ passthrough: true })` pone `X-Origen-Dato`, `X-Tiempo-Ms` y `Cache-Control: no-store`, y devuelve `datos`.
   - Crear también `facturas.module.ts`.
 - [X] T027 [US1] Crear `frontend/src/componentes/TablaFacturas.tsx`:
@@ -168,23 +168,23 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Pruebas de la Historia 2
 
-- [ ] T029 [P] [US2] Ampliar `backend/facturas-service/test/facturas.e2e-spec.ts`:
+- [X] T029 [P] [US2] Ampliar `backend/facturas-service/test/facturas.e2e-spec.ts`:
   - `GET /api/facturas/10248` (simulado) → 200 con 3 `lineas` y `totalLineas: 440`.
   - `/99999` → 404 "Factura no encontrada", sin llamar a `set`.
   - `/abc` y `/0` → 400.
 
 ### Implementación de la Historia 2
 
-- [ ] T030 [P] [US2] Crear `backend/facturas-service/src/facturas/dto/factura-detalle.dto.ts` con `CabeceraFacturaDto` ("`fechaEnvio` string | null"), `LineaFacturaDto` ("`descuento` fracción de 0 a 1") y `FacturaDetalleDto`, según `data-model.md`.
-- [ ] T031 [US2] Añadir a `backend/facturas-service/src/facturas/facturas.repository.ts`:
+- [X] T030 [P] [US2] Crear `backend/facturas-service/src/facturas/dto/factura-detalle.dto.ts` con `CabeceraFacturaDto` ("`fechaEnvio` string | null"), `LineaFacturaDto` ("`descuento` fracción de 0 a 1") y `FacturaDetalleDto`, según `data-model.md`.
+- [X] T031 [US2] Añadir a `backend/facturas-service/src/facturas/facturas.repository.ts`:
   - `obtenerCabecera(id)`: un `SELECT` de `orders` unida a `customers`, `WHERE o.order_id = $1`.
   - `obtenerLineas(id)`: el SQL de detalle de referencia.
   - El mapeo de ambos a DTO con `aDosDecimales`.
-- [ ] T032 [US2] Añadir `obtener(id)` en `backend/facturas-service/src/facturas/facturas.service.ts`:
+- [X] T032 [US2] Añadir `obtener(id)` en `backend/facturas-service/src/facturas/facturas.service.ts`:
   - Clave `fact:item:{id}` y un cargador que devuelve `null` si no hay cabecera, considerado vacío para no cachearlo.
   - Si `datos` es `null`, lanza `NotFoundException('Factura no encontrada')`.
   - `totalLineas` es la suma de los `subtotal` con 2 decimales.
-- [ ] T033 [US2] Añadir `@Get(':id')` en `backend/facturas-service/src/facturas/facturas.controller.ts`, con `ParseIntPipe` (mensaje en español) y la comprobación de "entero positivo" (400 si es ≤ 0). Pone las mismas cabeceras que el listado.
+- [X] T033 [US2] Añadir `@Get(':id')` en `backend/facturas-service/src/facturas/facturas.controller.ts`, con `ParseIntPipe` (mensaje en español) y la comprobación de "entero positivo" (400 si es ≤ 0). Pone las mismas cabeceras que el listado.
 - [X] T034 [US2] Crear `frontend/src/componentes/DetalleFactura.tsx` (panel lateral):
   - Cabecera (N.º, fechas, cliente, enviar a, ciudad, país).
   - Tabla de líneas: producto, precio unitario, cantidad, descuento (`formatearDescuento`) y subtotal.
@@ -205,13 +205,13 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Pruebas de la Historia 3
 
-- [ ] T035 [P] [US3] Ampliar `backend/facturas-service/test/facturas.repository.spec.ts`:
+- [X] T035 [P] [US3] Ampliar `backend/facturas-service/test/facturas.repository.spec.ts`:
   - `escaparPatronLike('50%_a\\b')` escapa `\`, `%` y `_`.
   - Ampliar también `facturas.e2e-spec.ts`: `buscar` de 101 caracteres → 400, y `buscar=' ANA '` usa la clave `fact:lista:p1:t20:qana`.
 
 ### Implementación de la Historia 3
 
-- [ ] T036 [US3] Añadir `escaparPatronLike` en `backend/facturas-service/src/facturas/facturas.repository.ts` y aplicarla al parámetro de `ILIKE` en `listarFacturas` y `contarFacturas`. La coincidencia exacta con `o.order_id::text = $1` usa el texto recortado sin escapar.
+- [X] T036 [US3] Añadir `escaparPatronLike` en `backend/facturas-service/src/facturas/facturas.repository.ts` y aplicarla al parámetro de `ILIKE` en `listarFacturas` y `contarFacturas`. La coincidencia exacta con `o.order_id::text = $1` usa el texto recortado sin escapar.
 - [X] T037 [US3] Añadir el buscador en `frontend/src/componentes/TablaFacturas.tsx`:
   - Un campo de texto y un botón "Buscar"; la búsqueda se ejecuta solo al enviar el formulario (Enter o el botón), nunca al teclear.
   - Al buscar vuelve a la página 1.
@@ -230,13 +230,13 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Pruebas de la Historia 4
 
-- [ ] T038 [P] [US4] Ampliar `backend/facturas-service/test/facturas.e2e-spec.ts` con un Redis simulado en memoria:
+- [X] T038 [P] [US4] Ampliar `backend/facturas-service/test/facturas.e2e-spec.ts` con un Redis simulado en memoria:
   - La primera llamada a `/api/facturas` da `X-Origen-Dato: postgres` y la segunda `redis`.
   - Con un Redis simulado que lanza errores, `/api/facturas` y `/api/facturas/10248` responden 200 con `postgres`.
 
 ### Implementación de la Historia 4
 
-- [ ] T039 [US4] Revisar `backend/facturas-service/src/redis/redis.service.ts` y `cache.service.ts` con Redis detenido de verdad (`docker compose stop redis`):
+- [X] T039 [US4] Revisar `backend/facturas-service/src/redis/redis.service.ts` y `cache.service.ts` con Redis detenido de verdad (`docker compose stop redis`):
   - La respuesta llega en menos de 1,5 s.
   - Se registra una sola advertencia por caída, sin claves ni datos.
   - Se reconecta sola al hacer `docker compose start redis`.
@@ -254,14 +254,14 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ### Pruebas de la Historia 5
 
-- [ ] T041 [P] [US5] Ampliar `backend/facturas-service/test/facturas.e2e-spec.ts`:
+- [X] T041 [P] [US5] Ampliar `backend/facturas-service/test/facturas.e2e-spec.ts`:
   - `GET /api/facturas/salud` → 200 (no 400) con `servicio`, `entorno`, `redis{ok,ms,host}` y `postgres{ok,ms,host,facturas}`.
   - Con Redis simulado caído → `redis.ok: false`, `ms: null`.
   - `host` no contiene `@` ni la contraseña.
 
 ### Implementación de la Historia 5
 
-- [ ] T042 [US5] Crear `backend/facturas-service/src/salud/salud.controller.ts` y `salud.module.ts`, con `@Get('salud')`:
+- [X] T042 [US5] Crear `backend/facturas-service/src/salud/salud.controller.ts` y `salud.module.ts`, con `@Get('salud')`:
   - `PING` a Redis y `SELECT count(*) FROM orders` en paralelo, cada uno con un límite de 1,5 s.
   - Responde siempre 200 con `Cache-Control: no-store`.
   - `host` sale de `hostDeUrl`.
@@ -280,11 +280,11 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ## Fase 8: Pulido e integración (Paso 6 de PLAN.md)
 
-- [ ] T044 [P] Crear `backend/facturas-service/Dockerfile` multi-etapa sobre `node:lts-slim`: `npm ci` y `npm run build`, y una imagen final con `dist/` y las dependencias de producción, con `CMD ["node", "dist/main.js"]`. Crear también `.dockerignore` (`node_modules`, `dist`, `.env`). No construirlo en este entregable.
-- [ ] T045 [P] Revisar con LOPDP:
+- [X] T044 [P] Crear `backend/facturas-service/Dockerfile` multi-etapa sobre `node:lts-slim`: `npm ci` y `npm run build`, y una imagen final con `dist/` y las dependencias de producción, con `CMD ["node", "dist/main.js"]`. Crear también `.dockerignore` (`node_modules`, `dist`, `.env`). No construirlo en este entregable.
+- [X] T045 [P] Revisar con LOPDP:
   - `grep` de `console.log`, `logger.log` y `logger.warn` en `backend/facturas-service/src` y `frontend/src`.
   - Ningún log contiene nombres de clientes, direcciones, claves `fact:lista` ni `buscar`.
-- [ ] T046 Ejecutar el quickstart C (C1 a C9) contra `docker-host` con `npm run start:dev`, y guardar la evidencia. Comparar `frontend/src/api/datosDePrueba.ts` con la base (`/api/facturas/10248` … `10252`) y corregir si hay diferencias.
+- [X] T046 Ejecutar el quickstart C (C1 a C9) contra `docker-host` con `npm run start:dev`, y guardar la evidencia. Comparar `frontend/src/api/datosDePrueba.ts` con la base (`/api/facturas/10248` … `10252`) y corregir si hay diferencias.
 - [ ] T047 El usuario cambia `frontend/.env.local` a `VITE_USAR_DATOS_PRUEBA=false`. Ejecutar el quickstart D: franja en verde con "host", 830 facturas, PostgreSQL → Redis al recargar, búsqueda, detalle de la 10248 y Redis detenido → rojo.
   - SC-001: con la caché vacía (esperar más de 60 s o reiniciar Redis), medir en la pestaña Red del navegador que la primera carga del listado tarda menos de 2 s, y anotar el valor como evidencia.
 - [ ] T048 [P] Actualizar `docs/arquitectura.md` (clave de lista con `buscar` normalizado en minúsculas) y `README.md` (cómo ejecutar el Entregable 1 en el host).
