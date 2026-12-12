@@ -11,3 +11,6 @@ Thumbs.db
 
 # Northwind descargado para el entorno de desarrollo
 docker-host/init/01-northwind.sql
+
+# Configuración local de Claude Code (puede tener datos personales)
+.claude/settings.local.json
