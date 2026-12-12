@@ -16,6 +16,18 @@ si cada componente (API, caché, base de datos) está respondiendo. Solo lectura
 Alcance de este entregable: todo corre en el host; el despliegue en las 3 VMs queda fuera de alcance y se hará en
 una entrega posterior sin cambiar código."
 
+## Aclaraciones
+
+### Sesión 2026-12-11
+
+- P: ¿Cuándo debe ejecutarse la búsqueda de facturas? → R: Al pulsar Enter o el botón "Buscar" (no mientras
+  se escribe).
+- P: ¿Dónde se muestra el detalle de la factura elegida? → R: En un panel lateral a la derecha de la tabla;
+  la tabla sigue visible.
+- P: ¿Qué recarga el botón "Recargar" y qué pasa al volver a abrir una factura ya vista? → R: Hay un "Recargar" en
+  la tabla y otro en el panel de detalle; cada apertura o recarga hace una petición real al servicio, sin memoria
+  en el navegador.
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - Ver el listado de facturas (Prioridad: P1)
@@ -97,7 +109,8 @@ de la caché, viene de la caché y tarda menos.
 y el detalle.
 
 **Prueba independiente**: con la caché vacía, cargar la tabla muestra "Base de datos". Pulsar "Recargar" enseguida
-muestra "Caché" con menos milisegundos. Lo mismo ocurre al abrir dos veces la factura 10248.
+muestra "Caché" con menos milisegundos. Lo mismo ocurre al abrir dos veces la factura 10248 o al pulsar
+"Recargar" en su panel de detalle.
 
 **Escenarios de aceptación**:
 
@@ -156,10 +169,12 @@ caché pasa a rojo mientras la tabla sigue cargando. Al encenderla vuelve a verd
   que cumplen el filtro actual.
 - **FR-003**: El listado DEBE ordenarse por fecha descendente y, a igual fecha, por número de orden descendente.
 - **FR-004**: El usuario DEBE poder buscar por coincidencia parcial del nombre del cliente, sin distinguir
-  mayúsculas, o por número de orden exacto.
+  mayúsculas, o por número de orden exacto. La búsqueda se ejecuta solo al pulsar Enter o el botón "Buscar"
+  (una consulta por búsqueda, no una por tecla) y vuelve a la página 1.
 - **FR-005**: El total de una factura DEBE calcularse como la suma de precio unitario × cantidad × (1 − descuento) de
   sus líneas, redondeado a 2 decimales. El flete se muestra por separado y no se suma a ese total.
-- **FR-006**: Al elegir una factura, el sistema DEBE mostrar su cabecera (número, fecha, fecha requerida, fecha de
+- **FR-006**: Al elegir una factura (clic en su fila, que queda resaltada), el sistema DEBE mostrar en un panel
+  lateral a la derecha de la tabla, sin ocultarla, su cabecera (número, fecha, fecha requerida, fecha de
   envío, cliente, nombre de envío, ciudad, país, flete) y sus líneas (producto, precio unitario, cantidad,
   descuento en %, subtotal), además del total de las líneas.
 - **FR-007**: Si la factura pedida no existe, el sistema DEBE responder "no encontrada" (404) y la interfaz DEBE
@@ -172,8 +187,10 @@ caché pasa a rojo mientras la tabla sigue cargando. Al encenderla vuelve a verd
   expirar, DEBEN volver a consultarse en la base de datos.
 - **FR-011**: Si la caché falla, el sistema DEBE seguir respondiendo desde la base de datos, sin error para el
   usuario.
-- **FR-012**: La interfaz DEBE tener un botón "Recargar" que repita la consulta visible (listado o detalle) contra
-  el servicio, sin usar datos guardados en el navegador.
+- **FR-012**: La interfaz DEBE tener un botón "Recargar" en la tabla y otro en el panel de detalle; cada uno repite
+  su consulta contra el servicio. Toda apertura de una factura (aunque ya se haya visto) y toda recarga DEBE hacer
+  una petición real al servicio, sin reutilizar datos guardados en el navegador, para que la insignia refleje
+  siempre el origen de esa petición.
 - **FR-013**: El sistema DEBE ofrecer una consulta de salud con el nombre del entorno y el estado y tiempo de
   respuesta de la caché y de la base de datos. La interfaz DEBE mostrarla en una franja que se actualiza cada
   5 segundos.
