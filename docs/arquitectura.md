@@ -67,5 +67,5 @@ Total de una factura = `SUM(unit_price * quantity * (1 - discount))` de sus lín
 
 | Clave | TTL | Contenido |
 |---|---|---|
-| `fact:lista:p{pagina}:t{tamano}:q{buscar}` | `CACHE_TTL_SEGUNDOS` (60 s) | Página del listado |
-| `fact:item:{orderId}` | `CACHE_TTL_SEGUNDOS` (60 s) | Cabecera + líneas de una factura |
+| `fact:lista:p{pagina}:t{tamano}:q{buscar}` | `CACHE_TTL_SEGUNDOS` (60 s) | Página del listado. `buscar` va recortado y en minúsculas (`" ANA "` → `qana`); sin búsqueda, `q` queda vacío. No se guardan páginas vacías. |
+| `fact:item:{orderId}` | `CACHE_TTL_SEGUNDOS` (60 s) | Cabecera + líneas de una factura. Una factura inexistente (404) no se guarda. |

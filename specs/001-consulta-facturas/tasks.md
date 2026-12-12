@@ -240,7 +240,7 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
   - La respuesta llega en menos de 1,5 s.
   - Se registra una sola advertencia por caída, sin claves ni datos.
   - Se reconecta sola al hacer `docker compose start redis`.
-- [ ] T040 [US4] En `frontend/src/componentes/TablaFacturas.tsx` y `DetalleFactura.tsx`, mostrar `InsigniaOrigen` con el `origen` y los `ms` de **la última petición**: durante un `refetch`, la insignia no cambia hasta que llega la respuesta. Comprobar en la pestaña Red del navegador que cada apertura y recarga hace una petición real.
+- [X] T040 [US4] En `frontend/src/componentes/TablaFacturas.tsx` y `DetalleFactura.tsx`, mostrar `InsigniaOrigen` con el `origen` y los `ms` de **la última petición**: durante un `refetch`, la insignia no cambia hasta que llega la respuesta. Comprobar en la pestaña Red del navegador que cada apertura y recarga hace una petición real.
 
 **Punto de control**: la demostración PostgreSQL → Redis se ve en la tabla y en el detalle.
 
@@ -285,10 +285,10 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
   - `grep` de `console.log`, `logger.log` y `logger.warn` en `backend/facturas-service/src` y `frontend/src`.
   - Ningún log contiene nombres de clientes, direcciones, claves `fact:lista` ni `buscar`.
 - [X] T046 Ejecutar el quickstart C (C1 a C9) contra `docker-host` con `npm run start:dev`, y guardar la evidencia. Comparar `frontend/src/api/datosDePrueba.ts` con la base (`/api/facturas/10248` … `10252`) y corregir si hay diferencias.
-- [ ] T047 El usuario cambia `frontend/.env.local` a `VITE_USAR_DATOS_PRUEBA=false`. Ejecutar el quickstart D: franja en verde con "host", 830 facturas, PostgreSQL → Redis al recargar, búsqueda, detalle de la 10248 y Redis detenido → rojo.
+- [X] T047 El usuario cambia `frontend/.env.local` a `VITE_USAR_DATOS_PRUEBA=false`. Ejecutar el quickstart D: franja en verde con "host", 830 facturas, PostgreSQL → Redis al recargar, búsqueda, detalle de la 10248 y Redis detenido → rojo.
   - SC-001: con la caché vacía (esperar más de 60 s o reiniciar Redis), medir en la pestaña Red del navegador que la primera carga del listado tarda menos de 2 s, y anotar el valor como evidencia.
-- [ ] T048 [P] Actualizar `docs/arquitectura.md` (clave de lista con `buscar` normalizado en minúsculas) y `README.md` (cómo ejecutar el Entregable 1 en el host).
-- [ ] T049 Puertas finales: `npm run build` en `frontend/`, y `npm run build` y `npm test` en `backend/facturas-service/`, sin errores. `git status` sin `.env`, `.env.local`, `node_modules/` ni `01-northwind.sql`.
+- [X] T048 [P] Actualizar `docs/arquitectura.md` (clave de lista con `buscar` normalizado en minúsculas) y `README.md` (cómo ejecutar el Entregable 1 en el host).
+- [X] T049 Puertas finales: `npm run build` en `frontend/`, y `npm run build` y `npm test` en `backend/facturas-service/`, sin errores. `git status` sin `.env`, `.env.local`, `node_modules/` ni `01-northwind.sql`.
 
 ---
 
