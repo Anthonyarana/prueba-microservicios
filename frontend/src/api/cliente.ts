@@ -1,5 +1,8 @@
 // Único cliente HTTP del frontend. Toda llamada a la API pasa por aquí.
-// - Lee la URL base de VITE_API_URL (nunca se escriben IPs ni puertos en el código).
+// - Hay 2 microservicios y cada uno tiene su URL base, leída de una variable (nunca se escriben IPs ni puertos):
+//     VITE_API_FACTURAS_URL → facturas-service (listado y cabecera)
+//     VITE_API_DETALLE_URL  → detalle-facturas-service (líneas de la factura)
+//   En la fase VMs las dos apuntan al mismo gateway (http://192.168.56.10/api): Nginx reparte por la ruta.
 // - Devuelve { datos, origen, ms } a partir de las cabeceras X-Origen-Dato y X-Tiempo-Ms.
 // - Convierte los errores HTTP en mensajes en español.
 // - No usa la caché del navegador: cada llamada llega al servicio (la insignia siempre dice la verdad).
@@ -18,17 +21,29 @@ export class ErrorApi extends Error {
   }
 }
 
-// URL base de la API sin la barra final (así "${urlBase}/facturas" nunca queda con doble barra).
-const urlBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
+/** A cuál de los 2 microservicios se llama. */
+export type Servicio = 'facturas' | 'detalle'
 
-/** host:puerto de la API, tomado de VITE_API_URL (para la franja de estado). */
-export const hostApi = (() => {
+// URL base de cada microservicio sin la barra final (así "${base}/facturas" nunca queda con doble barra).
+const urlBase: Record<Servicio, string> = {
+  facturas: (import.meta.env.VITE_API_FACTURAS_URL ?? '').replace(/\/+$/, ''),
+  detalle: (import.meta.env.VITE_API_DETALLE_URL ?? '').replace(/\/+$/, ''),
+}
+
+// Nombre de la variable de cada servicio, para el mensaje de error si falta.
+const variable: Record<Servicio, string> = {
+  facturas: 'VITE_API_FACTURAS_URL',
+  detalle: 'VITE_API_DETALLE_URL',
+}
+
+/** host:puerto de cada microservicio, tomado de su variable (para la franja de estado). */
+export function hostDe(servicio: Servicio): string {
   try {
-    return new URL(urlBase).host
+    return new URL(urlBase[servicio]).host
   } catch {
     return 'sin configurar'
   }
-})()
+}
 
 /** Cabecera X-Origen-Dato → 'redis' o 'postgres' (si falta, se asume PostgreSQL). */
 function leerOrigen(valor: string | null): Origen {
@@ -50,11 +65,12 @@ async function mensajeDeError(respuesta: Response): Promise<string | null> {
   return null
 }
 
-/** Hace GET a `${VITE_API_URL}${ruta}` y devuelve el dato con su origen y tiempo. */
-export async function pedir<T>(ruta: string): Promise<ConOrigen<T>> {
+/** Hace GET a `${URL base del servicio}${ruta}` y devuelve el dato con su origen y tiempo. */
+export async function pedir<T>(servicio: Servicio, ruta: string): Promise<ConOrigen<T>> {
   // Sin URL configurada no se puede llamar a nada: error claro en vez de un fallo raro.
-  if (!urlBase) {
-    throw new ErrorApi('Falta VITE_API_URL en frontend/.env.local', 0)
+  const base = urlBase[servicio]
+  if (!base) {
+    throw new ErrorApi(`Falta ${variable[servicio]} en frontend/.env.local`, 0)
   }
 
   // Momento de inicio, por si el servicio no envía X-Tiempo-Ms.
@@ -62,7 +78,7 @@ export async function pedir<T>(ruta: string): Promise<ConOrigen<T>> {
   let respuesta: Response
   try {
     // cache: 'no-store' → el navegador no reutiliza respuestas: la petición siempre llega al servicio.
-    respuesta = await fetch(`${urlBase}${ruta}`, { cache: 'no-store' })
+    respuesta = await fetch(`${base}${ruta}`, { cache: 'no-store' })
   } catch {
     // fetch solo falla así cuando no hay respuesta (servicio apagado, red, CORS).
     throw new ErrorApi('No se pudo conectar con el servicio', 0)
@@ -71,7 +87,7 @@ export async function pedir<T>(ruta: string): Promise<ConOrigen<T>> {
   // Respuestas 4xx/5xx: se traduce el error a un mensaje en español.
   if (!respuesta.ok) {
     const mensaje = await mensajeDeError(respuesta)
-    if (respuesta.status === 404) throw new ErrorApi(mensaje ?? 'Factura no encontrada', 404)
+    if (respuesta.status === 404) throw new ErrorApi(mensaje ?? 'No encontrado', 404)
     if (respuesta.status === 400) throw new ErrorApi(mensaje ?? 'Datos de la consulta no válidos', 400)
     throw new ErrorApi(`El servicio respondió con un error (${respuesta.status})`, respuesta.status)
   }

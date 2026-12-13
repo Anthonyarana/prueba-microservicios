@@ -8,6 +8,8 @@ const estilos: Record<Origen, { texto: string; clases: string }> = {
 }
 
 interface Props {
+  /** Qué dato es (por ejemplo "Cabecera" o "Líneas"), cuando en un mismo bloque hay datos de 2 microservicios. */
+  etiqueta?: string
   /** 'redis' o 'postgres' (cabecera X-Origen-Dato). */
   origen: Origen
   /** Milisegundos (cabecera X-Tiempo-Ms). */
@@ -15,7 +17,8 @@ interface Props {
 }
 
 // Muestra, por ejemplo, "Redis · 12 ms" (naranja) o "PostgreSQL · 150 ms" (azul).
-export function InsigniaOrigen({ origen, ms }: Props) {
+// Con etiqueta: "Líneas · Redis · 1 ms".
+export function InsigniaOrigen({ etiqueta, origen, ms }: Props) {
   // Texto y colores según el origen.
   const { texto, clases } = estilos[origen]
   return (
@@ -23,6 +26,7 @@ export function InsigniaOrigen({ origen, ms }: Props) {
       className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold ring-1 ${clases}`}
       title="Origen del dato y tiempo de respuesta del servicio"
     >
+      {etiqueta && <span className="font-medium opacity-75">{etiqueta} ·</span>}
       {texto} · {ms} ms
     </span>
   )

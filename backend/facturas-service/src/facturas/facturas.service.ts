@@ -3,10 +3,10 @@
 import { Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { CacheService, type OrigenDato } from '../cache/cache.service.js';
 import { CONFIGURACION, type Configuracion } from '../config/configuracion.js';
-import type { FacturaDetalleDto } from './dto/factura-detalle.dto.js';
+import type { CabeceraFacturaDto } from './dto/factura-cabecera.dto.js';
 import type { ListaFacturasDto } from './dto/factura-resumen.dto.js';
 import type { ListarFacturasQueryDto } from './dto/listar-facturas-query.dto.js';
-import { FacturasRepository, aDosDecimales } from './facturas.repository.js';
+import { FacturasRepository } from './facturas.repository.js';
 
 /** Datos + de dónde salieron + cuánto tardó (el controlador lo pasa a cabeceras). */
 export interface Respuesta<T> {
@@ -63,24 +63,15 @@ export class FacturasService {
     return { datos, origen, ms: Math.round(performance.now() - inicio) };
   }
 
-  /** Una factura con sus líneas; 404 si no existe. */
-  async obtener(id: number): Promise<Respuesta<FacturaDetalleDto>> {
+  /** Cabecera de una factura (sin líneas: esas las da detalle-facturas-service); 404 si no existe. */
+  async obtener(id: number): Promise<Respuesta<CabeceraFacturaDto>> {
     const inicio = performance.now();
-    const { datos, origen } = await this.cache.obtenerOCargar<FacturaDetalleDto | null>(
-      `fact:item:${id}`,
+    const { datos, origen } = await this.cache.obtenerOCargar<CabeceraFacturaDto | null>(
+      // "cab" = cabecera. El detalle se guarda aparte con el prefijo detfact: del otro microservicio.
+      `fact:cab:${id}`,
       this.ttl,
-      async () => {
-        // Cabecera y líneas se piden a PostgreSQL a la vez.
-        const [factura, lineas] = await Promise.all([
-          this.repositorio.obtenerCabecera(id),
-          this.repositorio.obtenerLineas(id),
-        ]);
-        // null = la factura no existe (y por ser null no se guarda en caché).
-        if (!factura) return null;
-        // Total de la factura = suma de los subtotales de sus líneas.
-        const totalLineas = aDosDecimales(lineas.reduce((suma, l) => suma + l.subtotal, 0));
-        return { factura, lineas, totalLineas };
-      },
+      // Cargador: null si la factura no existe (y por ser null no se guarda en caché).
+      () => this.repositorio.obtenerCabecera(id),
     );
     if (datos === null) throw new NotFoundException('Factura no encontrada');
     return { datos, origen, ms: Math.round(performance.now() - inicio) };

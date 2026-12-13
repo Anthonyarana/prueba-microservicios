@@ -1,7 +1,7 @@
 {
   "name": "facturas-service",
   "version": "0.0.1",
-  "description": "Microservicio de solo lectura de facturas de Northwind (orders + order_details) con caché Redis",
+  "description": "Microservicio de solo lectura de facturas de Northwind (orders: listado y cabecera) con caché Redis",
   "author": "",
   "private": true,
   "license": "UNLICENSED",

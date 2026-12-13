@@ -5,15 +5,17 @@ interface Props {
   onReintentar: () => void
   /** true mientras se reintenta. */
   reintentando: boolean
+  /** Microservicio que dio el error (hay 2): facturas-service por defecto. */
+  servicio?: string
 }
 
 // Estado de error de un bloque (tabla o detalle) cuando la API no responde o devuelve un error.
-export function EstadoError({ mensaje, onReintentar, reintentando }: Props) {
+export function EstadoError({ mensaje, onReintentar, reintentando, servicio = 'facturas-service' }: Props) {
   return (
     // role="alert": los lectores de pantalla anuncian el error en cuanto aparece.
     <div role="alert" className="flex flex-col items-center gap-3 rounded-lg bg-red-50 px-4 py-8 text-center ring-1 ring-red-200">
       <p className="text-sm font-medium text-red-800">{mensaje}</p>
-      <p className="text-xs text-red-700">Comprueba que facturas-service esté en marcha y vuelve a intentarlo.</p>
+      <p className="text-xs text-red-700">Comprueba que {servicio} esté en marcha y vuelve a intentarlo.</p>
       <button
         type="button"
         onClick={onReintentar}

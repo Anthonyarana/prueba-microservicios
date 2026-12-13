@@ -5,7 +5,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppModule } from '../src/app.module.js';
 import { CONFIGURACION, type Configuracion } from '../src/config/configuracion.js';
-import { SQL_CABECERA, SQL_CONTAR, SQL_LINEAS, SQL_LISTAR } from '../src/facturas/facturas.repository.js';
+import { SQL_CABECERA, SQL_CONTAR, SQL_LISTAR } from '../src/facturas/facturas.repository.js';
 import { PostgresService } from '../src/postgres/postgres.service.js';
 import { RedisService } from '../src/redis/redis.service.js';
 
@@ -29,18 +29,12 @@ const cabecera10248 = {
   customer_id: 'VINET', company_name: 'Vins et alcools Chevalier', ship_name: 'Vins et alcools Chevalier',
   ship_city: 'Reims', ship_country: 'France', freight: 32.38,
 };
-const lineas10248 = [
-  { product_id: 11, product_name: 'Queso Cabrales', unit_price: 14, quantity: 12, discount: 0, subtotal: '168.00' },
-  { product_id: 42, product_name: 'Singaporean Hokkien Fried Mee', unit_price: 9.8, quantity: 10, discount: 0, subtotal: '98.00' },
-  { product_id: 72, product_name: 'Mozzarella di Giovanni', unit_price: 34.8, quantity: 5, discount: 0, subtotal: '174.00' },
-];
 
-/** PostgreSQL simulado: responde según la consulta. 830 facturas; solo existe la 10248 en detalle. */
+/** PostgreSQL simulado: responde según la consulta. 830 facturas; solo existe la cabecera de la 10248. */
 const consultar = vi.fn(async (sql: string, p: unknown[] = []) => {
   if (sql === SQL_CONTAR) return [{ total: 830 }];
   if (sql === SQL_LISTAR) return (p[3] as number) >= 830 ? [] : [filaListado];
   if (sql === SQL_CABECERA) return p[0] === 10248 ? [cabecera10248] : [];
-  if (sql === SQL_LINEAS) return p[0] === 10248 ? lineas10248 : [];
   if (sql.includes('AS facturas FROM orders')) return [{ facturas: 830 }];
   throw new Error('consulta no simulada');
 });
@@ -110,13 +104,13 @@ describe('GET /api/facturas (US1)', () => {
 });
 
 describe('GET /api/facturas/:id (US2)', () => {
-  it('10248 → 200 con 3 líneas y totalLineas 440', async () => {
+  it('10248 → 200 con la cabecera (sin líneas: son del otro microservicio)', async () => {
     const r = await api().get('/api/facturas/10248').expect(200);
-    expect(r.body.factura).toMatchObject({ orderId: 10248, fechaEnvio: '1996-07-16', flete: 32.38, ciudad: 'Reims' });
-    expect(r.body.lineas).toHaveLength(3);
-    expect(r.body.lineas[1]).toEqual({ productId: 42, producto: 'Singaporean Hokkien Fried Mee',
-      precioUnitario: 9.8, cantidad: 10, descuento: 0, subtotal: 98 });
-    expect(r.body.totalLineas).toBe(440);
+    expect(r.body).toEqual({ orderId: 10248, fecha: '1996-07-04', fechaRequerida: '1996-08-01', fechaEnvio: '1996-07-16',
+      clienteId: 'VINET', cliente: 'Vins et alcools Chevalier', enviarA: 'Vins et alcools Chevalier',
+      ciudad: 'Reims', pais: 'France', flete: 32.38 });
+    expect(r.body.lineas).toBeUndefined();
+    expect(redis.set).toHaveBeenCalledWith('fact:cab:10248', expect.any(String), 60);
     expect(r.headers['x-origen-dato']).toBe('postgres');
     expect(r.headers['x-tiempo-ms']).toMatch(/^\d+$/);
   });

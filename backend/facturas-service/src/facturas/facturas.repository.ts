@@ -1,7 +1,9 @@
 // SOLO aquí van las consultas SQL. Todas son SELECT parametrizados ($1, $2…): nunca se concatena texto del usuario.
+// Este microservicio lee orders (con customers). Las líneas de order_details las da detalle-facturas-service;
+// aquí order_details solo se usa para calcular el total de cada factura en el listado.
 import { Inject, Injectable } from '@nestjs/common';
 import { PostgresService } from '../postgres/postgres.service.js';
-import type { CabeceraFacturaDto, LineaFacturaDto } from './dto/factura-detalle.dto.js';
+import type { CabeceraFacturaDto } from './dto/factura-cabecera.dto.js';
 import type { FacturaResumenDto } from './dto/factura-resumen.dto.js';
 
 /** `real` y `numeric` de PostgreSQL → number con 2 decimales. */
@@ -43,16 +45,6 @@ interface FilaCabecera {
   freight: number | string;
 }
 
-/** Una fila de SQL_LINEAS. */
-interface FilaLinea {
-  product_id: number;
-  product_name: string;
-  unit_price: number | string;
-  quantity: number;
-  discount: number | string;
-  subtotal: string;
-}
-
 // Mapeadores: convierten una fila de la base (inglés, snake_case) en el DTO que ve el frontend
 // (español, camelCase, números con 2 decimales).
 
@@ -84,18 +76,6 @@ export function mapearCabecera(f: FilaCabecera): CabeceraFacturaDto {
     ciudad: f.ship_city,
     pais: f.ship_country,
     flete: aDosDecimales(f.freight),
-  };
-}
-
-/** Fila de una línea de detalle → LineaFacturaDto. */
-export function mapearLinea(f: FilaLinea): LineaFacturaDto {
-  return {
-    productId: f.product_id,
-    producto: f.product_name,
-    precioUnitario: aDosDecimales(f.unit_price),
-    cantidad: f.quantity,
-    descuento: aDosDecimales(f.discount),
-    subtotal: aDosDecimales(f.subtotal),
   };
 }
 
@@ -134,15 +114,6 @@ FROM orders o
 JOIN customers c ON c.customer_id = o.customer_id
 WHERE o.order_id = $1::int`;
 
-// Líneas de una factura con el nombre del producto y su subtotal. $1 = número de orden.
-export const SQL_LINEAS = `
-SELECT od.product_id, p.product_name, od.unit_price, od.quantity, od.discount,
-       ROUND((od.unit_price * od.quantity * (1 - od.discount))::numeric, 2) AS subtotal
-FROM order_details od
-JOIN products p ON p.product_id = od.product_id
-WHERE od.order_id = $1::int
-ORDER BY od.product_id`;
-
 /** Parámetros $1 y $2 del filtro de búsqueda. */
 function parametrosBuscar(buscar: string | null): [string | null, string | null] {
   // Sin búsqueda: ambos NULL (el filtro deja pasar todo).
@@ -180,11 +151,5 @@ export class FacturasRepository {
   async obtenerCabecera(id: number): Promise<CabeceraFacturaDto | null> {
     const [fila] = await this.pg.consultar<FilaCabecera>(SQL_CABECERA, [id]);
     return fila ? mapearCabecera(fila) : null;
-  }
-
-  /** Líneas de detalle de una factura (vacío si no existe). */
-  async obtenerLineas(id: number): Promise<LineaFacturaDto[]> {
-    const filas = await this.pg.consultar<FilaLinea>(SQL_LINEAS, [id]);
-    return filas.map(mapearLinea);
   }
 }

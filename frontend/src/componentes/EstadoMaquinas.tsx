@@ -1,15 +1,18 @@
-// Franja "Estado de las máquinas": muestra si cada una de las 4 máquinas responde.
+// Franja "Estado de las máquinas": muestra si responden el host, los 2 microservicios de la VM 1,
+// Redis (VM 2) y PostgreSQL (VM 3).
 import { useQuery } from '@tanstack/react-query'
-import { hostApi } from '../api/cliente'
-import { salud } from '../api/facturas'
+import { hostDe } from '../api/cliente'
+import { saludDetalle } from '../api/detalle-facturas'
+import { saludFacturas } from '../api/facturas'
+import type { EstadoConexion } from '../tipos/facturas'
 
 /** Datos de una tarjeta de la franja. */
 interface Maquina {
-  /** Host, API, Redis o PostgreSQL. */
+  /** Host, Facturas, Detalle, Redis o PostgreSQL. */
   nombre: string
   /** Papel en la arquitectura de 4 máquinas. */
   rol: string
-  /** host:puerto real que se está usando (nunca escrito en el código: sale de VITE_API_URL y de /salud). */
+  /** host:puerto real que se está usando (nunca escrito en el código: sale de las variables VITE_API_* y de /salud). */
   direccion: string
   /** Tiempo de respuesta, número de facturas o "caído". */
   detalle: string
@@ -24,7 +27,7 @@ function Indicador({ nombre, rol, direccion, detalle, ok }: Maquina) {
   const estado = ok === null ? 'comprobando' : ok ? 'en línea' : 'sin respuesta'
   return (
     <li
-      className={`flex min-w-0 flex-col gap-0.5 rounded-lg bg-white px-3 py-2 ring-1 ${ok === false ? 'ring-red-200' : 'ring-gray-200'}`}
+      className={`flex min-w-0 flex-col gap-0.5 rounded-lg bg-white px-3 py-2 ring-1 max-sm:last:col-span-2 ${ok === false ? 'ring-red-200' : 'ring-gray-200'}`}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${punto}`} aria-hidden="true" />
@@ -47,51 +50,75 @@ function Indicador({ nombre, rol, direccion, detalle, ok }: Maquina) {
 /** 12 → "12 ms"; null → "sin respuesta". */
 const ms = (valor: number | null) => (valor === null ? 'sin respuesta' : `${valor} ms`)
 
-// Franja con el estado de las 4 máquinas, a partir de GET /api/facturas/salud (cada 5 s).
+/** 2155 → "2.155". */
+const numero = (valor: number | null) => (valor ?? 0).toLocaleString('es-EC')
+
+// Franja con el estado de las máquinas, a partir del /salud de cada microservicio (cada 5 s).
+// Redis y PostgreSQL los ven los 2 microservicios: basta con que uno responda para saber cómo están.
 // En el Entregable 1 (entorno "host") no se consulta /api/gateway/salud: el gateway solo existe en la VM 1.
 export function EstadoMaquinas() {
-  const consulta = useQuery({
-    queryKey: ['salud'],
-    queryFn: salud,
-    // Se vuelve a preguntar cada 5 s: si se apaga Redis o PostgreSQL, la franja cambia sola.
-    refetchInterval: 5000,
-  })
+  // Se vuelve a preguntar cada 5 s: si se apaga un servicio, Redis o PostgreSQL, la franja cambia sola.
+  const facturas = useQuery({ queryKey: ['salud', 'facturas'], queryFn: saludFacturas, refetchInterval: 5000 })
+  const detalle = useQuery({ queryKey: ['salud', 'detalle'], queryFn: saludDetalle, refetchInterval: 5000 })
 
-  // Última respuesta de /salud (undefined si aún no llegó o si falló).
-  const s = consulta.data?.datos
-  const cargando = consulta.isPending
-  // Si /salud no responde, la API está caída y no se sabe nada de Redis ni de PostgreSQL.
-  const sinApi = !s && !cargando
+  // Última respuesta de cada /salud (undefined si aún no llegó o si la última consulta falló:
+  // TanStack Query conserva la respuesta anterior, pero un servicio que ya no responde debe verse en rojo).
+  const sf = facturas.isError ? undefined : facturas.data?.datos
+  const sd = detalle.isError ? undefined : detalle.data?.datos
+  // Mientras ninguno ha respondido todavía, todo está "comprobando".
+  const cargando = facturas.isPending && detalle.isPending
+  // Si no responde ningún microservicio, no se sabe nada de Redis ni de PostgreSQL.
+  const sinServicios = !sf && !sd && !cargando
   const desconocido = cargando ? '…' : 'sin respuesta'
 
-  // Las 4 tarjetas. Host siempre está en línea (es este navegador);
-  // la API está bien si /salud respondió; Redis y PostgreSQL según lo que diga /salud.
+  /** Estado de un microservicio: verde si su /salud respondió. */
+  function servicio(nombre: string, datos: unknown, consulta: typeof facturas | typeof detalle, url: string): Maquina {
+    const pendiente = consulta.isPending
+    return {
+      nombre,
+      rol: 'VM 1',
+      direccion: url,
+      detalle: datos && consulta.data ? ms(consulta.data.ms) : pendiente ? '…' : 'sin respuesta',
+      ok: datos ? true : pendiente ? null : false,
+    }
+  }
+
+  /** Une lo que dicen los 2 microservicios de Redis o de PostgreSQL: está bien solo si todos los que responden lo ven bien. */
+  function unir(estados: (EstadoConexion | undefined)[]) {
+    const vistos = estados.filter((e): e is EstadoConexion => e !== undefined)
+    const primero = vistos[0]
+    return {
+      direccion: primero?.host ?? '—',
+      ms: primero?.ms ?? null,
+      ok: vistos.length > 0 ? vistos.every((e) => e.ok) : sinServicios ? false : null,
+      hayDatos: vistos.length > 0,
+    }
+  }
+  const redis = unir([sf?.redis, sd?.redis])
+  const postgres = unir([sf?.postgres, sd?.postgres])
+  // Recuentos de PostgreSQL: facturas (orders) según el microservicio 1 y líneas (order_details) según el 2.
+  const recuentos = [sf && `${numero(sf.postgres.facturas)} facturas`, sd && `${numero(sd.postgres.lineas)} líneas`]
+    .filter(Boolean)
+    .join(' · ')
+
+  // Las 5 tarjetas. Host siempre está en línea (es este navegador).
   const maquinas: Maquina[] = [
     { nombre: 'Host', rol: 'Frontend', direccion: window.location.host, detalle: 'este navegador', ok: true },
-    {
-      nombre: 'API',
-      rol: 'VM 1',
-      direccion: hostApi,
-      detalle: s && consulta.data ? ms(consulta.data.ms) : desconocido,
-      ok: s ? true : sinApi ? false : null,
-    },
+    servicio('Facturas', sf, facturas, hostDe('facturas')),
+    servicio('Detalle', sd, detalle, hostDe('detalle')),
     {
       nombre: 'Redis',
       rol: 'VM 2',
-      direccion: s?.redis.host ?? '—',
-      detalle: s ? (s.redis.ok ? ms(s.redis.ms) : 'caído') : desconocido,
-      ok: s ? s.redis.ok : sinApi ? false : null,
+      direccion: redis.direccion,
+      detalle: redis.hayDatos ? (redis.ok ? ms(redis.ms) : 'caído') : desconocido,
+      ok: redis.ok,
     },
     {
       nombre: 'PostgreSQL',
       rol: 'VM 3',
-      direccion: s?.postgres.host ?? '—',
-      detalle: s
-        ? s.postgres.ok
-          ? `${ms(s.postgres.ms)} · ${(s.postgres.facturas ?? 0).toLocaleString('es-EC')} facturas`
-          : 'caído'
-        : desconocido,
-      ok: s ? s.postgres.ok : sinApi ? false : null,
+      direccion: postgres.direccion,
+      detalle: postgres.hayDatos ? (postgres.ok ? `${ms(postgres.ms)} · ${recuentos}` : 'caído') : desconocido,
+      ok: postgres.ok,
     },
   ]
 
@@ -100,10 +127,16 @@ export function EstadoMaquinas() {
       <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-gray-500">
         <span className="font-medium uppercase tracking-wide text-gray-600">Estado de las máquinas</span>
         <span>
-          {sinApi ? 'Sin conexión con el servicio' : s ? `Entorno: ${s.entorno}` : 'Comprobando…'} · se actualiza cada 5 s
+          {sinServicios
+            ? 'Sin conexión con los servicios'
+            : sf || sd
+              ? `Entorno: ${sf?.entorno ?? sd?.entorno}`
+              : 'Comprobando…'}{' '}
+          · se actualiza cada 5 s
         </span>
       </div>
-      <ul className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+      {/* 2 columnas en móvil (la última tarjeta, PostgreSQL, ocupa la fila entera), 3 en tableta y 5 en escritorio. */}
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
         {maquinas.map((m) => (
           <Indicador key={m.nombre} {...m} />
         ))}

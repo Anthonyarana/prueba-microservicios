@@ -1,5 +1,5 @@
-// Tipos del frontend. Deben coincidir EXACTAMENTE con los DTO de
-// backend/facturas-service/src/facturas/dto (ver specs/001-consulta-facturas/data-model.md).
+// Tipos del frontend. Deben coincidir EXACTAMENTE con los DTO de los 2 microservicios:
+// backend/facturas-service/src/facturas/dto y backend/detalle-facturas-service/src/detalle/dto.
 
 /** Fila del listado de facturas (tabla `orders` + total calculado desde `order_details`). */
 export interface FacturaResumen {
@@ -30,7 +30,7 @@ export interface ListaFacturas {
   tamano: number
 }
 
-/** Cabecera de una factura. */
+/** Respuesta de GET /api/facturas/:id (facturas-service): cabecera de una factura. */
 export interface CabeceraFactura {
   orderId: number
   fecha: string
@@ -58,23 +58,40 @@ export interface LineaFactura {
   subtotal: number
 }
 
-/** Respuesta de GET /api/facturas/:id. */
-export interface FacturaDetalle {
-  factura: CabeceraFactura
+/** Respuesta de GET /api/detalle-facturas/:id (detalle-facturas-service): líneas de una factura. */
+export interface LineasDeFactura {
+  orderId: number
   lineas: LineaFactura[]
   /** Suma de los subtotales (sin flete). */
   totalLineas: number
 }
 
-/** Respuesta de GET /api/facturas/salud. */
-export interface RespuestaSalud {
+/** Estado de Redis o PostgreSQL visto por un microservicio. */
+export interface EstadoConexion {
+  /** true = responde. */
+  ok: boolean
+  /** Tiempo de la comprobación; null si no responde. */
+  ms: number | null
+  /** IP:puerto, sin contraseña. */
+  host: string
+}
+
+/** Respuesta de /salud, común a los 2 microservicios. */
+interface SaludBase {
   servicio: string
   /** 'host' en el Entregable 1, 'VM1' en la fase VMs. */
   entorno: string
-  /** ok = responde; ms = tiempo del PING (null si no responde); host = IP:puerto sin contraseña. */
-  redis: { ok: boolean; ms: number | null; host: string }
-  /** Igual que redis, más el número de facturas (demuestra que se puede leer Northwind). */
-  postgres: { ok: boolean; ms: number | null; host: string; facturas: number | null }
+  redis: EstadoConexion
+}
+
+/** GET /api/facturas/salud: PostgreSQL incluye el número de facturas (demuestra que se puede leer orders). */
+export interface SaludFacturas extends SaludBase {
+  postgres: EstadoConexion & { facturas: number | null }
+}
+
+/** GET /api/detalle-facturas/salud: PostgreSQL incluye el número de líneas (lee order_details). */
+export interface SaludDetalle extends SaludBase {
+  postgres: EstadoConexion & { lineas: number | null }
 }
 
 /** De dónde vino un dato: caché (Redis) o base de datos (PostgreSQL). */

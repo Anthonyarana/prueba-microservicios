@@ -29,7 +29,7 @@ export default function App() {
           <p className="text-sm text-gray-500">Consulta de solo lectura · caché Redis + PostgreSQL</p>
         </header>
 
-        {/* Franja con el estado de Host, API, Redis y PostgreSQL. */}
+        {/* Franja con el estado de Host, los 2 microservicios, Redis y PostgreSQL. */}
         <EstadoMaquinas />
 
         <div className="flex flex-col gap-4 lg:flex-row lg:items-start">

@@ -2,7 +2,7 @@
 // llama al servicio y añade las cabeceras de la demostración.
 import { BadRequestException, Controller, Get, Inject, Param, ParseIntPipe, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
-import type { FacturaDetalleDto } from './dto/factura-detalle.dto.js';
+import type { CabeceraFacturaDto } from './dto/factura-cabecera.dto.js';
 import type { ListaFacturasDto } from './dto/factura-resumen.dto.js';
 import { ListarFacturasQueryDto } from './dto/listar-facturas-query.dto.js';
 import { FacturasService, type Respuesta } from './facturas.service.js';
@@ -37,13 +37,13 @@ export class FacturasController {
     return ponerCabeceras(res, await this.servicio.listar(query));
   }
 
-  /** GET /api/facturas/:id → una factura con sus líneas (404 si no existe). */
+  /** GET /api/facturas/:id → cabecera de una factura (404 si no existe). Las líneas: GET /api/detalle-facturas/:id. */
   @Get(':id')
   async obtener(
     // ParseIntPipe convierte el id a número; si no es un entero responde 400.
     @Param('id', new ParseIntPipe({ exceptionFactory: errorId })) id: number,
     @Res({ passthrough: true }) res: Response,
-  ): Promise<FacturaDetalleDto> {
+  ): Promise<CabeceraFacturaDto> {
     // Cero, negativos o demasiado grandes también son 400.
     if (id <= 0 || id > MAX_ID) throw errorId();
     return ponerCabeceras(res, await this.servicio.obtener(id));
