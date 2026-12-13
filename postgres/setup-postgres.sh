@@ -36,15 +36,20 @@ echo "PostgreSQL versión ${PGVER} en ${PGDIR}"
 # 1) Escuchar también en la IP de la red Host-Only.
 sed -i "s/^#\?listen_addresses\s*=.*/listen_addresses = 'localhost,${IP_PROPIA}'/" "${PGDIR}/postgresql.conf"
 
-# 1b) Arrancar PostgreSQL solo cuando la red ya tiene su IP. Por defecto espera a network.target ("la red
-# empezó a configurarse"); si arranca antes de que exista ${IP_PROPIA}, no puede escuchar en ella y se queda
-# solo en 127.0.0.1 (la VM 1 recibe "Connection refused"). network-online.target = "la red ya está lista".
-# Se aplica a la plantilla postgresql@.service, es decir, a cualquier versión (postgresql@18-main…).
+# 1b) Arrancar PostgreSQL solo cuando ya existe la IP ${IP_PROPIA}. Si arranca antes, no puede escuchar en
+# ella y se queda SOLO en 127.0.0.1 para siempre (la VM 1 recibe "Connection refused"). Esperar a
+# network-online.target no basta: si la VM va lenta, las tarjetas de red aparecen después de esa señal.
+# Por eso, antes de arrancar (ExecStartPre), espera hasta 180 s a que la IP exista; el "-" hace que, si no
+# aparece, arranque igual en local. Se aplica a la plantilla postgresql@.service (cualquier versión).
 mkdir -p /etc/systemd/system/postgresql@.service.d
-cat > /etc/systemd/system/postgresql@.service.d/10-esperar-red.conf <<'UNIDAD'
+cat > /etc/systemd/system/postgresql@.service.d/10-esperar-red.conf <<UNIDAD
+# Laboratorio: PostgreSQL arranca cuando ya existe la IP de la red Host-Only (${IP_PROPIA}).
 [Unit]
 Wants=network-online.target
 After=network-online.target
+
+[Service]
+ExecStartPre=-/usr/bin/timeout 180 /bin/sh -c "until ip -4 -o addr show | grep -qF ' ${IP_PROPIA}/'; do sleep 2; done"
 UNIDAD
 systemctl daemon-reload
 

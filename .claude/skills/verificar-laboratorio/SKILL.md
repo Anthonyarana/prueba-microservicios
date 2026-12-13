@@ -32,7 +32,7 @@ Resultado esperado:
 | `/api/detalle-facturas/...` da 404 de Nginx | El gateway tiene el `nginx.conf` anterior: `docker compose up -d --force-recreate gateway` en `~/lab/backend`. |
 | Una tarjeta de servicio en rojo y la otra en verde | Solo ese contenedor falla: `docker compose logs --tail=80 <servicio>`. |
 | VM 1 no llega a Redis | En la VM 2: `systemctl status redis-server` (o `valkey-server`), `bind` incluye 192.168.56.11, `sudo ufw status` permite 6379 desde 192.168.56.10. |
-| VM 1 no llega a Redis o PostgreSQL justo después de encender las VMs | En esa VM, `ss -tln \| grep -E '6379\|5432'`: si solo sale `127.0.0.1`, el servicio arrancó antes que la red. `sudo systemctl restart postgresql` (o `redis-server`) y comprobar que existe el drop-in `10-esperar-red.conf` (`systemctl show postgresql@18-main -p After` debe incluir `network-online.target`). |
+| VM 1 no llega a Redis o PostgreSQL justo después de encender las VMs | En esa VM, `ss -tln \| grep -E '6379\|5432'`: si solo sale `127.0.0.1`, el servicio arrancó antes que la red. `sudo systemctl restart postgresql` (o `redis-server`) y comprobar que existe el drop-in `10-esperar-red.conf` con su `ExecStartPre` que espera a la IP (`systemctl cat postgresql@18-main`). |
 | VM 1 no llega a PostgreSQL | En la VM 3: `listen_addresses`, línea en `pg_hba.conf` para 192.168.56.10/32, `sudo ufw status`, `systemctl status postgresql`. |
 | `redis.ok: false` pero el puerto está abierto | Contraseña distinta entre `REDIS_URL` del `.env` y `requirepass`. |
 | `postgres.ok: false` pero el puerto está abierto | Clave de `nw_lector` distinta en `DATABASE_URL`, falta la línea de `nw_lector` en `pg_hba.conf`, o Northwind no se cargó. |
