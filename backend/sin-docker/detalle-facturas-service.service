@@ -1,0 +1,22 @@
+# Servicio systemd de detalle-facturas-service en MODO SIN DOCKER (rama vm1-sin-docker).
+# PLANTILLA: instalar.sh cambia @USUARIO@, @BACKEND@ y @NODE@ y la copia a
+# /etc/systemd/system/detalle-facturas-service.service. Igual que facturas-service.service, con el puerto 3002.
+[Unit]
+Description=detalle-facturas-service: microservicio 2 del laboratorio (order_details), sin Docker
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=@USUARIO@
+WorkingDirectory=@BACKEND@/detalle-facturas-service
+Environment=NODE_ENV=production
+Environment=PORT=3002
+Environment=NOMBRE_ENTORNO=VM1-sin-docker
+# El mismo .env que usa Docker (DATABASE_URL, REDIS_URL, CORS_ORIGIN, CACHE_TTL_SEGUNDOS).
+EnvironmentFile=@BACKEND@/.env
+ExecStart=@NODE@ dist/main.js
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

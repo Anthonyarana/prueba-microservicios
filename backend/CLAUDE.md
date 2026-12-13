@@ -15,6 +15,7 @@ Redis (VM 2) y PostgreSQL (VM 3) **no** se declaran aquí: están en otras máqu
 | `.env.example` | Plantilla; en la VM se copia a `.env`, que usan **los dos** microservicios (nunca se sube a GitHub) |
 | `setup-docker.sh` | Instala Docker en la VM 1 y abre el firewall (22 y 80 desde la red Host-Only) |
 | `netplan-60-hostonly.yaml` | IP fija 192.168.56.10 |
+| `sin-docker/` | **Solo en la rama `vm1-sin-docker`**: los 2 microservicios con Node.js y Nginx instalados, sin Docker, para comparar (ver `docs/guia-vm1-sin-docker.md`) |
 
 ## Cómo llega a la VM 1 (por GitHub)
 
