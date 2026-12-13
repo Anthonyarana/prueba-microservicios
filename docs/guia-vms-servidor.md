@@ -124,8 +124,9 @@ ssh anthony@192.168.56.12 "free -h"
 | `redis-server` o `postgresql` instalados como snap | Se marcaron en "Featured server snaps" | `sudo snap remove redis` (o postgresql) y vuelve a ejecutar el script |
 | Teclado con símbolos cambiados (`|`, `@`, `~`) | Distribución de teclado distinta | `sudo dpkg-reconfigure keyboard-configuration` o trabaja por SSH |
 
-El resto de errores (clave SSH corrupta con `type | ssh`, huellas que cambian, VMs apagadas) son los mismos
-que en la guía Desktop, §6.
+El resto de errores (clave SSH corrupta con `type | ssh`, huellas que cambian, VMs apagadas, PostgreSQL o Redis
+que tras encender solo escuchan en `127.0.0.1`) son los mismos que en la guía Desktop, §6.
+
 
 ## 7. Plan para pedírselo a la IA (Claude Code)
 

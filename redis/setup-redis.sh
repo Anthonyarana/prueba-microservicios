@@ -56,6 +56,16 @@ EOF
 # La configuración tiene la contraseña: solo root y el grupo de redis pueden leerla.
 chmod 640 "$CONF"
 
+# Arrancar Redis solo cuando la red ya tiene su IP: si arranca antes de que exista ${IP_PROPIA}, no puede
+# hacer "bind" en ella (la VM 1 no llega). network-online.target = "la red ya está lista".
+mkdir -p "/etc/systemd/system/${SERVICIO}.service.d"
+cat > "/etc/systemd/system/${SERVICIO}.service.d/10-esperar-red.conf" <<'UNIDAD'
+[Unit]
+Wants=network-online.target
+After=network-online.target
+UNIDAD
+systemctl daemon-reload
+
 # Arrancar Redis en cada encendido y reiniciarlo ahora para aplicar la configuración.
 systemctl enable "$SERVICIO"
 systemctl restart "$SERVICIO"

@@ -36,6 +36,18 @@ echo "PostgreSQL versión ${PGVER} en ${PGDIR}"
 # 1) Escuchar también en la IP de la red Host-Only.
 sed -i "s/^#\?listen_addresses\s*=.*/listen_addresses = 'localhost,${IP_PROPIA}'/" "${PGDIR}/postgresql.conf"
 
+# 1b) Arrancar PostgreSQL solo cuando la red ya tiene su IP. Por defecto espera a network.target ("la red
+# empezó a configurarse"); si arranca antes de que exista ${IP_PROPIA}, no puede escuchar en ella y se queda
+# solo en 127.0.0.1 (la VM 1 recibe "Connection refused"). network-online.target = "la red ya está lista".
+# Se aplica a la plantilla postgresql@.service, es decir, a cualquier versión (postgresql@18-main…).
+mkdir -p /etc/systemd/system/postgresql@.service.d
+cat > /etc/systemd/system/postgresql@.service.d/10-esperar-red.conf <<'UNIDAD'
+[Unit]
+Wants=network-online.target
+After=network-online.target
+UNIDAD
+systemctl daemon-reload
+
 # 2) nw_lector solo puede entrar a northwind y solo desde la VM 1.
 # Se borra el bloque de una ejecución anterior y se añade la regla: conexión TCP (host) a la base
 # northwind, usuario nw_lector, solo desde la IP de la VM 1 (/32), con contraseña cifrada (scram-sha-256).
