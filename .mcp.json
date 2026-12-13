@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "lab-ssh": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["C:/mcp/lab-ssh-mcp/src/index.js"],
+      "env": {
+        "LAB_SSH_USER": "${LAB_SSH_USER:-anthony}",
+        "LAB_PROJECT_ROOT": "C:/Users/AnthArana/Videos/Tanques/Cisco/lab-microservicios"
+      }
+    },
+    "lab-docker": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["C:/mcp/lab-docker-mcp/src/index.js"],
+      "env": {
+        "LAB_SSH_USER": "${LAB_SSH_USER:-anthony}",
+        "LAB_COMPOSE_DIR": "~/lab/backend",
+        "LAB_HEALTH_PATHS": "/api/facturas/salud"
+      }
+    },
+    "lab-redis": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["C:/mcp/lab-redis-mcp/src/index.js"],
+      "env": {
+        "LAB_SSH_USER": "${LAB_SSH_USER:-anthony}",
+        "LAB_REDIS_PASSWORD": "${LAB_REDIS_PASSWORD:-}"
+      }
+    }
+  }
+}
