@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Instala PostgreSQL en la VM 3 (vm-postgres, 192.168.56.12), carga la base Northwind y crea el usuario
-# de solo lectura nw_lector que usa facturas-service.
+# de solo lectura nw_lector que usan los dos microservicios (facturas-service y detalle-facturas-service).
 # Uso (dentro de la VM 3):  sudo bash setup-postgres.sh
 # Contraseña: solo letras y números, mínimo 12 caracteres (va dentro de una URL).
 # Detener el script ante cualquier error, variable sin definir o fallo en una tubería.

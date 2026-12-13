@@ -15,7 +15,8 @@ Cada sección dice: qué se demuestra, qué comando escribir, qué se debe ver y
  HOST Windows 192.168.56.1                 VM 1 vm-backend 192.168.56.10 (Desktop)
  ┌──────────────────────┐   HTTP :80   ┌──────────────────────────────────────┐
  │ React (npm run dev)  │ ───────────► │ Docker Compose                       │
- │ localhost:5173       │              │  gateway (Nginx) ─► facturas-service │
+ │ localhost:5173       │              │  Nginx ─┬─► facturas-service         │
+ │                      │              │         └─► detalle-facturas-service │
  │ Windows Terminal ─SSH┼──┐           └──────────┬───────────────┬───────────┘
  └──────────────────────┘  │             :6379    │               │   :5432
                            │  ┌───────────────────▼──┐   ┌────────▼──────────────┐
@@ -40,15 +41,19 @@ Cada sección dice: qué se demuestra, qué comando escribir, qué se debe ver y
    ```
    (También vale abrir 2 pestañas a mano y escribir `ssh anthony@192.168.56.11` y `ssh anthony@192.168.56.12`.)
 3. En la **VM 1** (escritorio) abre **dos** terminales (Ctrl+Alt+T).
-4. En las 3 VMs, actualiza el repositorio para tener el código comentado (las líneas citadas aquí son las de esa
-   versión): `cd ~/lab && git pull`. No hace falta reconstruir nada: solo cambian comentarios.
+4. En las 3 VMs, actualiza el repositorio (las líneas de código citadas aquí son las de la versión con
+   2 microservicios): `cd ~/lab && git pull`. Si en la VM 1 todavía no estaba desplegada esa versión:
+   `cd ~/lab/backend && docker compose up -d --build && docker compose up -d --force-recreate gateway`
+   (tarda unos minutos; el último comando hace que Nginx lea el `nginx.conf` nuevo).
 5. Si en la VM 1 `docker ps` dice `permission denied`: cierra sesión en Ubuntu y vuelve a entrar (una vez).
 6. En Windows, comprueba que todo responde:
    ```powershell
    curl.exe http://192.168.56.10/api/facturas/salud
+   curl.exe http://192.168.56.10/api/detalle-facturas/salud
    ```
-   Debe salir `"entorno":"VM1"`, `"redis":{"ok":true…}` y `"postgres":{"ok":true…"facturas":830}`.
-7. Arranca el frontend (con `frontend/.env.local` → `VITE_API_URL=http://192.168.56.10/api`):
+   Las dos deben decir `"entorno":"VM1"`, `"redis":{"ok":true…}` y `"postgres":{"ok":true…}`, con
+   `"facturas":830` la primera y `"lineas":2155` la segunda.
+7. Arranca el frontend (con `frontend/.env.local` → `VITE_API_FACTURAS_URL` y `VITE_API_DETALLE_URL` = `http://192.168.56.10/api`):
    ```powershell
    cd frontend
    npm run dev
@@ -95,29 +100,38 @@ sudo cat -n /etc/netplan/60-hostonly.yaml
 **Qué se demuestra:** el navegador solo habla con la API de la VM 1.
 
 En la página:
-- **Franja "Estado de las máquinas"**: Host `localhost:5173`, API `192.168.56.10`, Redis `192.168.56.11:6379`,
-  PostgreSQL `192.168.56.12:5432 · 830 facturas`, todas en verde, "Entorno: VM1". Se actualiza cada 5 s.
+- **Franja "Estado de las máquinas"**, 5 tarjetas en verde y "Entorno: VM1" (se actualiza cada 5 s): Host
+  `localhost:5173`, **Facturas** `192.168.56.10`, **Detalle** `192.168.56.10` (los 2 microservicios de la VM 1),
+  Redis `192.168.56.11:6379` y PostgreSQL `192.168.56.12:5432 · 830 facturas · 2.155 líneas`.
 - **Insignia** junto a "Recargar": `PostgreSQL · ~150 ms` la primera vez, `Redis · ~12 ms` al recargar.
+- **Detalle de una factura**: **dos insignias**, "Cabecera" (de `facturas-service`) y "Líneas" (de
+  `detalle-facturas-service`). Cada una dice de dónde vino su dato.
 
 F12 → pestaña **Red / Network** → **Recargar**:
 - La petición va a `http://192.168.56.10/api/facturas?pagina=1&tamano=20`.
 - **Encabezados de respuesta**: `X-Origen-Dato: redis` o `postgres` y `X-Tiempo-Ms`.
+- Al abrir una factura salen **2 peticiones a la vez**: `/api/facturas/10248` (cabecera) y
+  `/api/detalle-facturas/10248` (líneas). Las dos van a la VM 1; Nginx manda cada una a su microservicio.
 
 **Código que se enseña (VS Code en Windows):**
 
 | Archivo | Línea | Qué explicar |
 |---|---|---|
-| `frontend/.env.local` | 3 | `VITE_API_URL=http://192.168.56.10/api`: la única dirección que conoce el frontend |
-| `frontend/src/api/cliente.ts` | 22 | Lee la URL de la variable de entorno (no hay IPs en el código) |
-| `frontend/src/api/cliente.ts` | 65 | `fetch(... { cache: 'no-store' })`: cada petición llega de verdad al servicio |
-| `frontend/src/api/cliente.ts` | 84 | Lee la cabecera `X-Origen-Dato` para pintar la insignia |
-| `frontend/src/componentes/EstadoMaquinas.tsx` | 57 y 69 | Consulta `/salud` cada 5 s y arma las 4 tarjetas |
+| `frontend/.env.local` | 3–4 | Una URL por microservicio; en las VMs las dos son el gateway `http://192.168.56.10/api` |
+| `frontend/src/api/cliente.ts` | 28–31 | Lee las 2 URLs de las variables de entorno (no hay IPs en el código) |
+| `frontend/src/api/cliente.ts` | 81 | `fetch(... { cache: 'no-store' })`: cada petición llega de verdad al servicio |
+| `frontend/src/api/cliente.ts` | 100 | Lee la cabecera `X-Origen-Dato` para pintar la insignia |
+| `frontend/src/api/facturas.ts` y `api/detalle-facturas.ts` | todo | Una función por endpoint; cada archivo habla con un microservicio |
+| `frontend/src/componentes/DetalleFactura.tsx` | 48–55 | Las **2 consultas a la vez**: cabecera y líneas (el frontend junta los datos) |
+| `frontend/src/componentes/DetalleFactura.tsx` | 113 y 118 | Una insignia por microservicio |
+| `frontend/src/componentes/EstadoMaquinas.tsx` | 61–62 y 105 | Consulta los 2 `/salud` cada 5 s y arma las 5 tarjetas |
 
 ---
 
-## 3. VM 1 (Desktop): Docker Compose, Nginx y el microservicio
+## 3. VM 1 (Desktop): Docker Compose, Nginx y los 2 microservicios
 
-**Qué se demuestra:** en la VM 1 corren 2 contenedores; solo el gateway tiene un puerto abierto hacia fuera.
+**Qué se demuestra:** en la VM 1 corren 3 contenedores (el gateway y los 2 microservicios); solo el gateway
+tiene un puerto abierto hacia fuera.
 
 **Terminal 1 de la VM 1:**
 ```bash
@@ -125,16 +139,19 @@ cd ~/lab/backend
 docker compose ps
 ```
 ```
-SERVICE            STATUS     PORTS
-facturas-service   Up ...     3001/tcp                 ← solo interno, sin publicar
-gateway            Up ...     0.0.0.0:80->80/tcp       ← la única puerta de entrada
+SERVICE                    STATUS     PORTS
+detalle-facturas-service   Up ...     3002/tcp                 ← microservicio 2, solo interno
+facturas-service           Up ...     3001/tcp                 ← microservicio 1, solo interno
+gateway                    Up ...     0.0.0.0:80->80/tcp       ← la única puerta de entrada
 ```
 ```bash
 docker network inspect backend_default --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
 docker compose exec -T facturas-service printenv NOMBRE_ENTORNO CACHE_TTL_SEGUNDOS   # VM1 y 60
+docker compose exec -T detalle-facturas-service printenv NOMBRE_ENTORNO PORT       # VM1 y 3002
 docker compose exec -T facturas-service ls dist                                       # el código compilado
-curl http://localhost/api/gateway/salud     # responde Nginx directamente
-curl http://localhost/api/facturas/salud    # Nginx → facturas-service → Redis y PostgreSQL
+curl http://localhost/api/gateway/salud             # responde Nginx directamente
+curl http://localhost/api/facturas/salud            # Nginx → facturas-service → Redis y PostgreSQL
+curl http://localhost/api/detalle-facturas/salud    # Nginx → detalle-facturas-service → Redis y PostgreSQL
 nc -zv 192.168.56.11 6379                   # succeeded → llega a Redis (VM 2)
 nc -zv 192.168.56.12 5432                   # succeeded → llega a PostgreSQL (VM 3)
 ```
@@ -145,7 +162,8 @@ nc -zv 192.168.56.12 5432                   # succeeded → llega a PostgreSQL (
 cd ~/lab/backend
 docker compose logs -f gateway
 ```
-Cada clic en el frontend aparece como una línea que empieza por **`192.168.56.1`** (el host).
+Cada clic en el frontend aparece como una línea que empieza por **`192.168.56.1`** (el host). Al abrir una
+factura llegan **dos** líneas juntas: `GET /api/facturas/10248` y `GET /api/detalle-facturas/10248`.
 
 **Código que se enseña** — en la VM 1 hay escritorio, así que puede abrirse con el editor:
 ```bash
@@ -155,13 +173,17 @@ gnome-text-editor ~/lab/backend/docker-compose.yml ~/lab/backend/nginx.conf &
 
 | Archivo | Línea | Qué explicar |
 |---|---|---|
-| `backend/docker-compose.yml` | 6–18 | `gateway`: Nginx, publica `80:80`, monta `nginx.conf` |
-| `backend/docker-compose.yml` | 21–34 | `facturas-service`: sin `ports`; variables leídas del `.env` |
-| `backend/nginx.conf` | 15–17 | `location /api/facturas` → `proxy_pass http://facturas-service:3001` |
-| `backend/nginx.conf` | 21 | `/api/gateway/salud`: Nginx contesta solo |
-| `backend/facturas-service/Dockerfile` | todo | Imagen en 2 etapas: compila y luego solo copia `dist/` |
+| `backend/docker-compose.yml` | 7–20 | `gateway`: Nginx, publica `80:80`, monta `nginx.conf` |
+| `backend/docker-compose.yml` | 23–37 | `facturas-service`: sin `ports`; variables leídas del `.env` |
+| `backend/docker-compose.yml` | 41–52 | `detalle-facturas-service`: igual, `PORT 3002`, el mismo `.env` |
+| `backend/nginx.conf` | 16–18 | `location /api/facturas` → `proxy_pass http://facturas-service:3001` |
+| `backend/nginx.conf` | 23–24 | `location /api/detalle-facturas` → `proxy_pass http://detalle-facturas-service:3002` |
+| `backend/nginx.conf` | 28–31 | `/api/gateway/salud`: Nginx contesta solo |
+| `backend/facturas-service/Dockerfile` | todo | Imagen en 2 etapas: compila y luego solo copia `dist/` (igual en el otro servicio) |
 | `backend/facturas-service/src/main.ts` | todo | Prefijo `/api/facturas`, CORS y cabeceras expuestas |
+| `backend/detalle-facturas-service/src/main.ts` | 17 | Prefijo `/api/detalle-facturas` |
 | `backend/facturas-service/src/facturas/facturas.controller.ts` | 17–18 | Pone `X-Origen-Dato` y `X-Tiempo-Ms` |
+| `backend/detalle-facturas-service/src/detalle/detalle.controller.ts` | 14–15 | Lo mismo en el microservicio 2 |
 
 ---
 
@@ -179,10 +201,12 @@ redis-cli
 ```
 AUTH <tu-contraseña>
 PING                              → PONG
-CLIENT LIST                       → addr=192.168.56.10:xxxxx  (el único cliente es la VM 1)
-SCAN 0 MATCH fact:* COUNT 100     → fact:lista:p1:t20:q, fact:item:10248 …
+CLIENT LIST                       → 2 clientes, los dos addr=192.168.56.10:xxxxx (un microservicio cada uno)
+SCAN 0 MATCH fact:* COUNT 100     → fact:lista:p1:t20:q, fact:cab:10248 …   (de facturas-service)
+SCAN 0 MATCH detfact:* COUNT 100  → detfact:item:10248 …                     (de detalle-facturas-service)
 TTL fact:lista:p1:t20:q           → segundos que le quedan (-2 = ya caducó)
-GET fact:item:10248               → el JSON guardado de esa factura
+GET fact:cab:10248                → el JSON guardado de la cabecera
+GET detfact:item:10248            → el JSON guardado de sus líneas
 INFO stats                        → keyspace_hits (aciertos) y keyspace_misses (fallos)
 ```
 **En vivo:** escribe `MONITOR` y pulsa **Recargar** o abre una factura:
@@ -190,6 +214,8 @@ INFO stats                        → keyspace_hits (aciertos) y keyspace_misses
 "GET" "fact:lista:p1:t20:q"                       ← la VM 1 pregunta primero a Redis
 "SET" "fact:lista:p1:t20:q" "{...}" "EX" "60"     ← no estaba: lo guarda 60 s
 "GET" "fact:lista:p1:t20:q"                       ← al recargar: ya está, no se va a PostgreSQL
+"GET" "fact:cab:10248"                            ← al abrir una factura, cada microservicio
+"GET" "detfact:item:10248"                        ←   pregunta por SU clave
 ```
 Ctrl+C para salir.
 
@@ -208,8 +234,9 @@ less -N ~/lab/redis/setup-redis.sh
 |---|---|---|
 | `backend/facturas-service/src/redis/redis.service.ts` | 21 | `maxRetriesPerRequest: 1`, sin cola: si Redis cae, falla rápido |
 | `backend/facturas-service/src/redis/redis.service.ts` | 28 y 35 | Aviso al caer y al volver |
-| `backend/facturas-service/src/cache/cache.service.ts` | 37, 46, 49 | Los 3 pasos del cache-aside |
-| `backend/facturas-service/src/facturas/facturas.service.ts` | 43 y 70 | Claves `fact:lista:…` y `fact:item:…` |
+| `backend/facturas-service/src/cache/cache.service.ts` | 37, 46, 49 | Los 3 pasos del cache-aside (el otro servicio tiene el mismo archivo) |
+| `backend/facturas-service/src/facturas/facturas.service.ts` | 43 y 71 | Claves `fact:lista:…` y `fact:cab:…` |
+| `backend/detalle-facturas-service/src/detalle/detalle.service.ts` | 35 | Clave `detfact:item:…` (prefijo propio del microservicio 2) |
 | `redis/setup-redis.sh` | bloque `cat >> "$CONF"` | bind, contraseña, 256 MB, allkeys-lru, firewall |
 
 Más detalle: [redis-explicado.md](redis-explicado.md).
@@ -237,7 +264,8 @@ aparece nada nuevo. Ctrl+C para salir.
 ```bash
 sudo -u postgres psql -d northwind -c "SELECT usename, client_addr, state, left(query, 90) AS ultima_consulta FROM pg_stat_activity WHERE usename = 'nw_lector';"
 ```
-→ `nw_lector | 192.168.56.10 | idle | SELECT o.order_id, o.order_date, …`
+→ `nw_lector | 192.168.56.10 | idle | SELECT …`. Tras abrir una factura hay conexiones de **los dos**
+microservicios: `… FROM orders` (cabecera) y `… FROM order_details` (líneas).
 
 **Solo lectura y seguridad:**
 ```bash
@@ -250,11 +278,13 @@ sudo ufw status       # 5432 ALLOW 192.168.56.10
 
 | Archivo | Línea | Qué explicar |
 |---|---|---|
-| `backend/facturas-service/src/facturas/facturas.repository.ts` | 106 | Filtro con `$1`, `$2` (parametrizado, sin inyección SQL) |
-| `backend/facturas-service/src/facturas/facturas.repository.ts` | 111 | `SQL_LISTAR`: `orders` + total desde `order_details` |
-| `backend/facturas-service/src/facturas/facturas.repository.ts` | 130 y 138 | Cabecera y líneas de una factura |
+| `backend/facturas-service/src/facturas/facturas.repository.ts` | 86 | Filtro con `$1`, `$2` (parametrizado, sin inyección SQL) |
+| `backend/facturas-service/src/facturas/facturas.repository.ts` | 91 | `SQL_LISTAR`: `orders` + total desde `order_details` |
+| `backend/facturas-service/src/facturas/facturas.repository.ts` | 110 | `SQL_CABECERA`: cabecera de una factura |
+| `backend/detalle-facturas-service/src/detalle/detalle.repository.ts` | 37 | `SQL_LINEAS`: líneas (`order_details` + `products`) del microservicio 2 |
 | `backend/facturas-service/src/postgres/postgres.service.ts` | todo | Pool de conexiones y `consultar(sql, parametros)` |
 | `backend/facturas-service/src/salud/salud.controller.ts` | 58 | `SELECT count(*)` que da el "830 facturas" |
+| `backend/detalle-facturas-service/src/salud/salud.controller.ts` | 58 | Igual, el "2.155 líneas" (`order_details`) |
 | `postgres/setup-postgres.sh` | pasos 1–5 | listen_addresses, pg_hba, Northwind, `GRANT SELECT`, firewall |
 
 ---
@@ -266,16 +296,18 @@ Con todo a la vista: **VM 1 terminal 2** con `docker compose logs -f gateway`, *
 
 | # | Acción en el frontend | Navegador | VM 1 (gateway) | VM 2 (Redis) | VM 3 (PostgreSQL) |
 |---|---|---|---|---|---|
-| 1 | Abrir la página | Franja con 4 verdes | `GET /api/facturas/salud` cada 5 s | `PING` | conexión de `.10` (count) |
+| 1 | Abrir la página | Franja con 5 verdes | `GET /api/facturas/salud` y `/api/detalle-facturas/salud` cada 5 s | `PING` (de los 2) | conexiones de `.10` (count) |
 | 2 | Primera carga de la tabla | `PostgreSQL · ~150 ms` | `GET /api/facturas?pagina=1…` | `GET` (nada) → `SET … EX 60` | conexiones de `.10` |
 | 3 | Pulsar **Recargar** | `Redis · ~12 ms` | otra línea `GET` | solo `GET` | **nada** nuevo |
-| 4 | Abrir la factura 10248 | `PostgreSQL` en el detalle | `GET /api/facturas/10248` | `GET` → `SET fact:item:10248` | conexión de `.10` |
-| 5 | Recargar el detalle | `Redis` | otra línea | solo `GET` | nada |
+| 4 | Abrir la factura 10248 | Cabecera y Líneas: `PostgreSQL` | `GET /api/facturas/10248` y `GET /api/detalle-facturas/10248` | `SET fact:cab:10248` y `SET detfact:item:10248` | conexiones de `.10` |
+| 5 | Recargar el detalle | Las 2 insignias: `Redis` | 2 líneas | solo 2 `GET` | nada |
+| 5b | En Windows `curl.exe http://192.168.56.10/api/facturas/10251` y luego abrir la 10251 | **Cabecera: Redis · Líneas: PostgreSQL** | 3 líneas | `GET fact:cab:10251` (estaba) y `SET detfact:item:10251` | 1 conexión (solo las líneas) |
 | 6 | Buscar "hanari" | `PostgreSQL` | `GET …&buscar=hanari` | `SET fact:lista:p1:t20:qhanari` | conexión |
 | 7 | Esperar 60 s y recargar | `PostgreSQL` otra vez | otra línea | la clave caducó: `GET` → `SET` | conexión |
 
-Frase para cerrar: *"El navegador solo habla con la VM 1. La VM 1 pregunta primero a Redis (servidor VM 2) y
-solo si no tiene el dato va a PostgreSQL (servidor VM 3); el resultado se guarda en Redis 60 segundos.
+Frase para cerrar: *"El navegador solo habla con la VM 1. Allí hay 2 microservicios que no se llaman entre sí:
+uno da las facturas y otro su detalle, y el frontend junta los datos. Cada uno pregunta primero a Redis
+(servidor VM 2) y solo si no tiene el dato va a PostgreSQL (servidor VM 3); el resultado se guarda en Redis 60 segundos.
 Redis y PostgreSQL están en servidores sin escritorio, como en un entorno real."*
 
 ---
@@ -305,6 +337,17 @@ En ≤ 5 s la tarjeta Redis se pone **roja**; la tabla sigue cargando, siempre c
 sudo systemctl start redis-server       # la tarjeta vuelve a verde
 ```
 
+**Un microservicio apagado → el otro sigue funcionando** (en la VM 1):
+```bash
+cd ~/lab/backend && docker compose stop detalle-facturas-service
+```
+En ≤ 5 s la tarjeta **Detalle** se pone roja y PostgreSQL deja de mostrar las líneas. La tabla sigue
+funcionando y, al abrir una factura, se ve su cabecera; solo el bloque de líneas muestra el error con
+"Reintentar", nombrando a `detalle-facturas-service`. Demuestra que son independientes.
+```bash
+docker compose start detalle-facturas-service       # luego "Reintentar" en el panel → vuelven las líneas
+```
+
 **PostgreSQL apagado → lo que ya estaba en caché aún se ve** (panel VM 3):
 ```bash
 sudo systemctl stop postgresql
@@ -329,9 +372,10 @@ Al volver, Redis arranca solo (servicio habilitado) y la tarjeta vuelve a verde 
 | Máquina | Para demostrar | Comando |
 |---|---|---|
 | Host | Que llega al gateway | `curl.exe -i http://192.168.56.10/api/facturas/10248` (ver `X-Origen-Dato`) |
+| Host | El microservicio 2 | `curl.exe -i http://192.168.56.10/api/detalle-facturas/10248` |
 | Host | Seguridad completa | `.\scripts\verificar.ps1 -Usuario anthony` |
 | Host | Abrir los 2 servidores | Windows Terminal con 2 paneles por SSH (§0, paso 2) |
-| VM 1 | Contenedores | `cd ~/lab/backend && docker compose ps` |
+| VM 1 | Contenedores (3) | `cd ~/lab/backend && docker compose ps` |
 | VM 1 | Peticiones en vivo | `docker compose logs -f gateway` |
 | VM 1 | Llega a VM 2 y VM 3 | `nc -zv 192.168.56.11 6379; nc -zv 192.168.56.12 5432` |
 | VM 2 | Es servidor | `systemctl get-default` → `multi-user.target` |
@@ -346,18 +390,21 @@ Al volver, Redis arranca solo (servicio habilitado) y la tarjeta vuelve a verde 
 
 | Pieza | Archivo | Qué hace |
 |---|---|---|
-| Frontend | `frontend/src/api/cliente.ts` | Único punto de salida hacia la API; lee las cabeceras de demostración |
+| Frontend | `frontend/src/api/cliente.ts` | Único punto de salida hacia la API (una URL por microservicio); lee las cabeceras de demostración |
+| Frontend | `frontend/src/api/facturas.ts` · `api/detalle-facturas.ts` | Las llamadas a cada microservicio |
 | Frontend | `frontend/src/componentes/TablaFacturas.tsx` | Tabla, búsqueda, paginación, insignia de origen |
-| Frontend | `frontend/src/componentes/DetalleFactura.tsx` | Detalle de una factura con sus líneas |
-| Frontend | `frontend/src/componentes/EstadoMaquinas.tsx` | Franja de las 4 máquinas |
-| VM 1 | `backend/docker-compose.yml` | Los 2 contenedores y sus variables |
-| VM 1 | `backend/nginx.conf` | Gateway: reenvía `/api/facturas` al microservicio |
+| Frontend | `frontend/src/componentes/DetalleFactura.tsx` | Pide cabecera y líneas a la vez y las junta (2 insignias) |
+| Frontend | `frontend/src/componentes/EstadoMaquinas.tsx` | Franja de 5 tarjetas (los 2 microservicios por separado) |
+| VM 1 | `backend/docker-compose.yml` | Los 3 contenedores y sus variables |
+| VM 1 | `backend/nginx.conf` | Gateway: `/api/facturas` → microservicio 1, `/api/detalle-facturas` → microservicio 2 |
 | VM 1 | `backend/facturas-service/src/main.ts` | Arranque, prefijo, CORS, validación |
 | VM 1 | `…/facturas/facturas.controller.ts` | Rutas HTTP y cabeceras `X-Origen-Dato` / `X-Tiempo-Ms` |
 | VM 1 | `…/facturas/facturas.service.ts` | Claves de caché y medición de tiempo |
 | VM 1 → VM 2 | `…/cache/cache.service.ts` + `…/redis/redis.service.ts` | Cache-aside con Redis |
-| VM 1 → VM 3 | `…/facturas/facturas.repository.ts` + `…/postgres/postgres.service.ts` | Las consultas SQL |
+| VM 1 → VM 3 | `…/facturas/facturas.repository.ts` + `…/postgres/postgres.service.ts` | Las consultas SQL de `orders` |
 | VM 1 | `…/salud/salud.controller.ts` | `GET /api/facturas/salud` |
+| VM 1 (micro 2) | `backend/detalle-facturas-service/src/detalle/` | Controlador, servicio (`detfact:`), repositorio (`SQL_LINEAS`) y DTO |
+| VM 1 (micro 2) | `backend/detalle-facturas-service/src/salud/salud.controller.ts` | `GET /api/detalle-facturas/salud` |
 | VM 2 | `redis/setup-redis.sh` | Instalación y seguridad de Redis |
 | VM 3 | `postgres/setup-postgres.sh` | Instalación, Northwind, `nw_lector` y seguridad |
 

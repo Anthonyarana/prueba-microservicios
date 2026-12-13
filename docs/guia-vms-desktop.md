@@ -16,7 +16,7 @@ Cuando todo esté instalado, el guion para enseñarlo funcionando está en
 Host Windows (frontend, 192.168.56.1)
    │  HTTP :80
    ▼
-VM 1 vm-backend  192.168.56.10   Nginx (gateway) + facturas-service en Docker
+VM 1 vm-backend  192.168.56.10   Nginx (gateway) + facturas-service + detalle-facturas-service en Docker
    │  :6379                 │  :5432
    ▼                        ▼
 VM 2 vm-redis  192.168.56.11     VM 3 vm-postgres  192.168.56.12
@@ -139,11 +139,12 @@ ssh -t anthony@192.168.56.11 "cd ~/lab/redis && sudo bash setup-redis.sh"
 ```
 Pide una **contraseña para Redis** (mismas reglas). Firewall: 22 desde la red y 6379 solo desde `.10`.
 
-**VM 1, Docker + gateway + microservicio:**
+**VM 1, Docker + gateway + los 2 microservicios:**
 ```powershell
 ssh -t anthony@192.168.56.10 "cd ~/lab/backend && sudo bash setup-docker.sh"
 ```
-Instala Docker Engine y abre 22 y 80. Después crea el `.env` con las 2 contraseñas anteriores:
+Instala Docker Engine y abre 22 y 80. Después crea el `.env` con las 2 contraseñas anteriores (lo usan los
+dos microservicios):
 ```powershell
 ssh -t anthony@192.168.56.10 "cd ~/lab/backend && cp -n .env.example .env && nano .env"
 ```
@@ -151,6 +152,17 @@ Reemplaza `CAMBIAR_LECTOR` y `CAMBIAR_REDIS`. En nano: **Ctrl+O**, **Enter** par
 Por último:
 ```powershell
 ssh anthony@192.168.56.10 "cd ~/lab/backend && chmod 600 .env && docker compose up -d --build"
+```
+La primera compilación de las dos imágenes tarda varios minutos y no muestra nada mientras tanto: es normal.
+
+**Actualizar la VM 1** cuando hay cambios en GitHub:
+```powershell
+ssh anthony@192.168.56.10 "cd ~/lab && git pull && cd backend && docker compose up -d --build"
+```
+Si el cambio tocó `nginx.conf`, recrea también el gateway. Ese contenedor monta el archivo y, tras el
+`git pull`, sigue viendo la versión anterior: las rutas nuevas darían 404.
+```powershell
+ssh anthony@192.168.56.10 "cd ~/lab/backend && docker compose up -d --force-recreate gateway"
 ```
 
 ## 4. Comprobaciones
@@ -160,8 +172,9 @@ ssh anthony@192.168.56.10 "cd ~/lab/backend && chmod 600 .env && docker compose 
 ssh anthony@192.168.56.10 "nc -zv 192.168.56.11 6379; nc -zv 192.168.56.12 5432"
 ```
 ```powershell
-# Salud del servicio a través del gateway: entorno VM1, redis.ok y postgres.ok en true
+# Salud de los 2 microservicios a través del gateway: entorno VM1, redis.ok y postgres.ok en true
 curl.exe http://192.168.56.10/api/facturas/salud
+curl.exe http://192.168.56.10/api/detalle-facturas/salud
 ```
 ```powershell
 # Desde Windows, Redis y PostgreSQL deben estar CERRADOS (TcpTestSucceeded : False)
@@ -169,18 +182,19 @@ Test-NetConnection 192.168.56.11 -Port 6379
 Test-NetConnection 192.168.56.12 -Port 5432
 ```
 
-Frontend: en `frontend/.env.local` pon `VITE_API_URL=http://192.168.56.10/api` y reinicia `npm run dev`.
-La franja de estado debe mostrar las 4 máquinas en verde con sus IPs.
+Frontend: en `frontend/.env.local` pon `VITE_API_FACTURAS_URL=http://192.168.56.10/api` y
+`VITE_API_DETALLE_URL=http://192.168.56.10/api` (las dos al gateway) y reinicia `npm run dev`.
+La franja de estado debe mostrar las 5 tarjetas en verde (Host, Facturas, Detalle, Redis y PostgreSQL) con sus IPs.
 
 ## 5. Dónde está cada cosa dentro de las VMs
 
 | VM | Qué mirar | Comando |
 |---|---|---|
 | Todas | Proyecto clonado | `ls ~/lab` |
-| VM 1 | Contenedores (gateway y facturas-service) | `cd ~/lab/backend && docker compose ps` |
-| VM 1 | Logs del microservicio | `cd ~/lab/backend && docker compose logs -f facturas-service` |
+| VM 1 | Contenedores (gateway, facturas-service y detalle-facturas-service) | `cd ~/lab/backend && docker compose ps` |
+| VM 1 | Logs de un microservicio | `cd ~/lab/backend && docker compose logs -f facturas-service` (o `detalle-facturas-service`) |
 | VM 2 | Estado de Redis | `systemctl status redis-server` |
-| VM 2 | Claves de la caché | `redis-cli` → `AUTH <clave>` → `SCAN 0 MATCH fact:*` |
+| VM 2 | Claves de la caché | `redis-cli` → `AUTH <clave>` → `SCAN 0 MATCH fact:*` y `SCAN 0 MATCH detfact:*` |
 | VM 3 | Estado de PostgreSQL | `systemctl status postgresql` |
 | VM 3 | Datos | `sudo -u postgres psql -d northwind -c "SELECT count(*) FROM orders;"` |
 
@@ -197,6 +211,7 @@ vuelve a entrar (o reinicia la VM). Mientras tanto funciona con `newgrp docker` 
 | `netplan apply` muestra `systemd-networkd is not running` y `dbus-org.freedesktop.network1.service not found` | Ubuntu Desktop usa **NetworkManager**, y el archivo no lo indicaba | Añadir `renderer: NetworkManager` debajo de `version: 2` (el `sed` del paso C). Sin esto la IP fija se pierde al reiniciar |
 | `netplan apply` con un error largo de Python y la ventana "netplan.script se detuvo" | Se ejecutó **sin `sudo`** (`Permission denied`) | `sudo netplan apply` |
 | `cat` o `grep` del archivo de netplan dicen `Permiso denegado` | El archivo tiene permisos 600, solo root lo lee | `sudo cat /etc/netplan/60-hostonly.yaml` |
+| `/api/detalle-facturas/...` da 404 tras actualizar la VM 1 | El gateway seguía con el `nginx.conf` anterior (monta el archivo; `git pull` lo reemplaza) | `docker compose up -d --force-recreate gateway` en `~/lab/backend` |
 | Al pegar en la consola de la VM aparece `^[[200~` delante del comando | La consola de VirtualBox no entiende el "pegado entre corchetes" | Escribir a mano en la consola, o trabajar por SSH desde PowerShell |
 | SSH sigue pidiendo contraseña y `ssh-keygen -lf ~/.ssh/authorized_keys` dice `is not a public key file` | Windows PowerShell 5.1 cambia la codificación al pasar texto por la tubería (`type … \| ssh …`) | Copiar la clave con `scp` (paso B) |
 | SSH rechaza la clave tras repetir `ssh-keygen` | Se sobrescribió la clave y la VM tiene la anterior | Repetir el paso B con la clave nueva |
@@ -231,8 +246,8 @@ Reglas:
    compruébalo sin mostrar los valores.
 7. Al terminar cada VM, verifica tú por SSH: servicio activo, IP fija, firewall, y desde Windows que
    6379 y 5432 estén CERRADOS. Al final: nc desde la VM 1 a .11:6379 y .12:5432, docker compose ps,
-   curl http://192.168.56.10/api/facturas/salud y dos peticiones a /api/facturas para ver
-   X-Origen-Dato pasar de postgres a redis.
+   curl a /api/facturas/salud y /api/detalle-facturas/salud, y dos peticiones a /api/facturas/10248 y
+   a /api/detalle-facturas/10248 para ver X-Origen-Dato pasar de postgres a redis.
 8. Nada destructivo (rm -rf, docker compose down -v, DROP, FLUSHALL, cambios de pg_hba/redis.conf/ufw
    fuera de los scripts) sin preguntarme antes.
 ```

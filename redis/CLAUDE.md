@@ -43,7 +43,7 @@ De todo el repositorio, esta VM solo usa la carpeta `redis/`.
 
 - No modifiques la configuración de Redis desde el código de los servicios (`CONFIG SET` prohibido).
 - Prohibido `FLUSHALL`, `FLUSHDB` y `KEYS *` en código. Para borrar por patrón usa `SCAN` + `DEL`/`UNLINK`.
-- Toda clave lleva prefijo del servicio dueño (`fact:`) y TTL. Ver tabla en `docs/arquitectura.md`.
+- Toda clave lleva prefijo del servicio dueño (`fact:` para `facturas-service`, `detfact:` para `detalle-facturas-service`) y TTL. Ver tabla en `docs/arquitectura.md`.
 - No guardes datos sensibles en Redis (contraseñas, cédulas completas).
 - Para revisar la VM: `ssh <usuario>@192.168.56.11`, luego `redis-cli` (o `valkey-cli`) y `AUTH <contraseña>`.
 
@@ -52,7 +52,8 @@ De todo el repositorio, esta VM solo usa la carpeta `redis/`.
 ```bash
 redis-cli                 # luego: AUTH <contraseña>
 MONITOR                   # ver en vivo cada comando que llega desde la VM 1
-KEYS fact:*               # solo para mirar en la demo, nunca en código
+KEYS fact:*               # claves de facturas-service (solo para mirar en la demo, nunca en código)
+KEYS detfact:*            # claves de detalle-facturas-service
 TTL fact:lista:p1:t20:q   # segundos que le quedan a una clave
 INFO stats                # keyspace_hits / keyspace_misses
 ```

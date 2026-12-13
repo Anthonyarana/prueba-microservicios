@@ -20,14 +20,17 @@ Resultado esperado:
 | Host → VM 2:6379 (Redis) | **cerrado** (firewall correcto) |
 | Host → VM 3:5432 (PostgreSQL) | **cerrado** (firewall correcto) |
 | VM 1 → VM 2:6379 y VM 3:5432 | `succeeded` |
-| `/api/gateway/salud`, `/api/facturas/salud` | `ok`, con `redis.ok` y `postgres.ok` en `true` |
+| `/api/gateway/salud` | `estado: ok` |
+| `/api/facturas/salud` y `/api/detalle-facturas/salud` | `entorno: VM1`, con `redis.ok` y `postgres.ok` en `true` (830 facturas, 2155 líneas) |
 
 ## 2. Diagnóstico por síntoma
 
 | Síntoma | Revisar |
 |---|---|
 | No responde ninguna VM | Adaptador 2 de cada VM en **Host-Only**; `ip -br a` muestra la IP fija; `sudo netplan apply`. |
-| VM 1:80 cerrado | `docker compose ps` en la VM 1; `sudo ufw status` (regla 80 desde 192.168.56.0/24). |
+| VM 1:80 cerrado | `docker compose ps` en la VM 1 (deben estar gateway, facturas-service y detalle-facturas-service); `sudo ufw status` (regla 80 desde 192.168.56.0/24). |
+| `/api/detalle-facturas/...` da 404 de Nginx | El gateway tiene el `nginx.conf` anterior: `docker compose up -d --force-recreate gateway` en `~/lab/backend`. |
+| Una tarjeta de servicio en rojo y la otra en verde | Solo ese contenedor falla: `docker compose logs --tail=80 <servicio>`. |
 | VM 1 no llega a Redis | En la VM 2: `systemctl status redis-server` (o `valkey-server`), `bind` incluye 192.168.56.11, `sudo ufw status` permite 6379 desde 192.168.56.10. |
 | VM 1 no llega a PostgreSQL | En la VM 3: `listen_addresses`, línea en `pg_hba.conf` para 192.168.56.10/32, `sudo ufw status`, `systemctl status postgresql`. |
 | `redis.ok: false` pero el puerto está abierto | Contraseña distinta entre `REDIS_URL` del `.env` y `requirepass`. |

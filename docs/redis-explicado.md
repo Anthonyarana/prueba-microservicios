@@ -33,11 +33,12 @@ En la fase de desarrollo (todo en el host), Redis corre en un contenedor de Dock
 
 ```
 Frontend (host) ──X──► Redis          El frontend NUNCA habla con Redis
-Frontend ──► Nginx (VM 1) ──► facturas-service (VM 1) ──► Redis (VM 2)
-                                                     └──► PostgreSQL (VM 3), solo si Redis no tiene el dato
+Frontend ──► Nginx (VM 1) ─┬─► facturas-service         (VM 1) ──┬─► Redis (VM 2)
+                           └─► detalle-facturas-service (VM 1) ──┴─► PostgreSQL (VM 3), solo si Redis no tiene el dato
 ```
 
-El único que se conecta a Redis es **facturas-service**, con la librería `ioredis` y la variable de entorno:
+Se conectan a Redis **los dos microservicios** (y nadie más), con la librería `ioredis` y la misma variable de
+entorno. Comparten el mismo Redis, pero cada uno guarda sus claves con su propio prefijo:
 
 ```
 REDIS_URL=redis://:<contraseña>@192.168.56.11:6379
@@ -45,8 +46,8 @@ REDIS_URL=redis://:<contraseña>@192.168.56.11:6379
 
 ## 4. Qué hace: el patrón cache-aside
 
-Cada vez que llega una petición de datos, facturas-service hace esto
-(`backend/facturas-service/src/cache/cache.service.ts`):
+Cada vez que llega una petición de datos, el microservicio que la recibe hace esto (los dos tienen el mismo
+`src/cache/cache.service.ts`):
 
 1. **Pregunta a Redis** por la clave de esa consulta (`GET`).
 2. **Si está** → devuelve ese dato. Cabecera `X-Origen-Dato: redis` (muy rápido).
@@ -60,9 +61,11 @@ Cada vez que llega una petición de datos, facturas-service hace esto
 | Clave | Qué contiene | Ejemplo | Caducidad |
 |---|---|---|---|
 | `fact:lista:p{página}:t{tamaño}:q{búsqueda}` | Una página de la tabla de facturas | `fact:lista:p1:t20:q` (página 1, sin búsqueda) · `fact:lista:p1:t20:qhanari` | 60 s |
-| `fact:item:{id}` | Una factura con todas sus líneas | `fact:item:10248` | 60 s |
+| `fact:cab:{id}` | La cabecera de una factura (fechas, cliente, destino, flete) | `fact:cab:10248` | 60 s |
+| `detfact:item:{id}` | Las líneas de una factura y su total (lo guarda `detalle-facturas-service`) | `detfact:item:10248` | 60 s |
 
-- **Prefijo `fact:`**: indica que la clave es del servicio de facturas, para no mezclarla con la de otro servicio.
+- **Prefijo `fact:` o `detfact:`**: indica de qué microservicio es la clave (`fact:` de `facturas-service`,
+  `detfact:` de `detalle-facturas-service`), para que no se mezclen aunque compartan Redis.
 - **TTL de 60 s** (`CACHE_TTL_SEGUNDOS`): pasado ese tiempo Redis la borra sola y la siguiente consulta vuelve a
   PostgreSQL. Así el dato nunca queda desactualizado más de un minuto.
 - El texto buscado se pasa a minúsculas y se quitan los espacios de los extremos, para que "Hanari" y
@@ -75,7 +78,8 @@ Cada vez que llega una petición de datos, facturas-service hace esto
 | Cargar la tabla la primera vez | **PostgreSQL · ~150 ms** | `GET` (no hay) → `SET fact:lista:p1:t20:q … EX 60` |
 | Pulsar "Recargar" antes de 60 s | **Redis · ~12 ms** | `GET` (sí hay) |
 | Esperar más de 60 s y recargar | PostgreSQL otra vez | La clave caducó |
-| Abrir la factura 10248 dos veces | PostgreSQL → Redis | `fact:item:10248` |
+| Abrir la factura 10248 dos veces | Cabecera y Líneas: PostgreSQL → Redis | `fact:cab:10248` y `detfact:item:10248` |
+| Pedir solo la cabecera con `curl` y luego abrir la factura | **Cabecera: Redis · Líneas: PostgreSQL** | Cada microservicio tiene su clave: una ya estaba, la otra no |
 | Parar Redis | PostgreSQL siempre; la franja marca Redis en rojo | Nada: está apagado |
 
 ## 5. Qué NO hace
@@ -99,9 +103,11 @@ ssh anthony@192.168.56.11          # desde PowerShell en Windows
 redis-cli                          # abre la consola de Redis
 AUTH <contraseña>                  # la que pusiste en setup-redis.sh
 PING                               # → PONG
-SCAN 0 MATCH fact:* COUNT 100      # lista las claves de la caché
+SCAN 0 MATCH fact:* COUNT 100      # claves de facturas-service
+SCAN 0 MATCH detfact:* COUNT 100   # claves de detalle-facturas-service
 TTL fact:lista:p1:t20:q            # segundos que le quedan (−2 = ya no existe)
-GET fact:item:10248                # el JSON guardado de esa factura
+GET fact:cab:10248                 # el JSON guardado de la cabecera
+GET detfact:item:10248             # el JSON guardado de sus líneas
 INFO stats                         # keyspace_hits (aciertos) y keyspace_misses (fallos)
 MONITOR                            # ver en vivo cada GET/SET que llega desde la VM 1 (Ctrl+C para salir)
 ```
@@ -119,8 +125,9 @@ ssh -t anthony@192.168.56.11 "sudo systemctl start redis-server"   # encender
 |---|---|
 | `redis/setup-redis.sh` | Instala Redis en la VM 2, pone contraseña, memoria máxima y firewall |
 | `redis/CLAUDE.md` | Reglas y comandos de la VM 2 |
-| `backend/facturas-service/src/redis/redis.service.ts` | Conexión a Redis con `ioredis`: falla rápido si Redis cae |
-| `backend/facturas-service/src/cache/cache.service.ts` | El patrón cache-aside (pregunta, guarda con TTL, sigue sin Redis) |
-| `backend/facturas-service/src/facturas/facturas.service.ts` | Arma las claves `fact:lista:…` y `fact:item:…` |
-| `backend/facturas-service/src/salud/salud.controller.ts` | `GET /api/facturas/salud`: hace `PING` a Redis para la franja de estado |
+| `backend/*/src/redis/redis.service.ts` | Conexión a Redis con `ioredis`: falla rápido si Redis cae (igual en los dos servicios) |
+| `backend/*/src/cache/cache.service.ts` | El patrón cache-aside (pregunta, guarda con TTL, sigue sin Redis) |
+| `backend/facturas-service/src/facturas/facturas.service.ts` | Arma las claves `fact:lista:…` y `fact:cab:…` |
+| `backend/detalle-facturas-service/src/detalle/detalle.service.ts` | Arma la clave `detfact:item:…` |
+| `backend/*/src/salud/salud.controller.ts` | `/salud` de cada servicio: hace `PING` a Redis para la franja de estado |
 | `docker-host/docker-compose.yml` | Redis en Docker Desktop para la fase de desarrollo en el host |

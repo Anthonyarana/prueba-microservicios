@@ -6,12 +6,12 @@ Infraestructura de la base de datos. **Aquí no hay código de aplicación.**
 
 - Ubuntu Server sin interfaz gráfica, PostgreSQL instalado con `setup-postgres.sh`.
 - Base `northwind` cargada desde https://github.com/pthom/northwind_psql (830 `orders`, 2155 `order_details`).
-- Usuario `nw_lector`: **solo `SELECT`** sobre `northwind`. Es el que usa `facturas-service`.
+- Usuario `nw_lector`: **solo `SELECT`** sobre `northwind`. Es el que usan los dos microservicios (`facturas-service` y `detalle-facturas-service`).
 - Escucha en `localhost` y `192.168.56.12:5432`.
 - `pg_hba.conf`: `nw_lector` solo entra a `northwind` y solo desde la VM 1 (`192.168.56.10`), con `scram-sha-256`.
 - Firewall (ufw): 5432 solo para la VM 1; SSH desde la red Host-Only.
 
-## Cómo se conecta el microservicio
+## Cómo se conectan los microservicios (los dos, con la misma URL)
 
 ```
 DATABASE_URL=postgresql://nw_lector:<clave>@192.168.56.12:5432/northwind

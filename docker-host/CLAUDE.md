@@ -1,7 +1,7 @@
 # docker-host: Docker Desktop en el host (tu PC)
 
 Levanta **Redis** y **PostgreSQL con Northwind** en contenedores de Docker Desktop, para programar y probar
-`backend/facturas-service` y el `frontend/` **sin encender las VMs**. Simula la VM 2 y la VM 3.
+`backend/facturas-service`, `backend/detalle-facturas-service` y el `frontend/` **sin encender las VMs**. Simula la VM 2 y la VM 3.
 
 | Contenedor | Simula | Puerto en el host | Datos |
 |---|---|---|---|

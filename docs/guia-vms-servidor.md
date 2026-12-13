@@ -1,4 +1,4 @@
-# Guía: Redis y PostgreSQL en Ubuntu Server, microservicio en Ubuntu Desktop
+# Guía: Redis y PostgreSQL en Ubuntu Server, los 2 microservicios en Ubuntu Desktop
 
 Variante de [guia-vms-desktop.md](guia-vms-desktop.md) con:
 
@@ -152,7 +152,8 @@ Reglas:
    por el chat. Las de nw_lector y Redis las escribo yo; compruébalas sin mostrar valores.
 5. Verifica tú por SSH al final de cada VM (servicio, IP fija, firewall, memoria con free -h) y
    desde Windows que 6379 y 5432 estén cerrados. Al final: nc desde la VM 1 a .11:6379 y
-   .12:5432, docker compose ps, /api/facturas/salud y X-Origen-Dato pasando de postgres a redis.
+   .12:5432, docker compose ps (3 contenedores), /api/facturas/salud, /api/detalle-facturas/salud y
+   X-Origen-Dato pasando de postgres a redis en los dos microservicios.
 6. Nada destructivo sin preguntarme (rm -rf, docker compose down -v, DROP, FLUSHALL, cambios de
    pg_hba, redis.conf o ufw fuera de los scripts).
 ```

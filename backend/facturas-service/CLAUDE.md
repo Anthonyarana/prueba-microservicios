@@ -1,7 +1,11 @@
-# facturas-service (orders + order_details de Northwind)
+# facturas-service (orders de Northwind)
 
-Microservicio NestJS **de solo lectura**. Consulta facturas (`orders`) y su detalle (`order_details`)
-en PostgreSQL (base `northwind`) con caché en Redis (patrón cache-aside).
+Microservicio NestJS **de solo lectura**. Consulta las facturas (`orders`): el listado y la cabecera de cada
+una, en PostgreSQL (base `northwind`) con caché en Redis (patrón cache-aside).
+
+Las **líneas** de una factura (`order_details`) las da el otro microservicio, `detalle-facturas-service`
+(ver su `CLAUDE.md`). **No se llaman entre sí**: el frontend pide a cada uno lo suyo. Aquí `order_details`
+solo se usa para calcular el total de cada factura en el listado.
 
 | Entorno | Corre en | PostgreSQL | Redis |
 |---|---|---|---|
@@ -29,7 +33,7 @@ backend/facturas-service/
   src/facturas/facturas.controller.ts
   src/facturas/facturas.service.ts
   src/facturas/facturas.repository.ts   ← SOLO aquí van las consultas SQL
-  src/facturas/dto/                     ← ListarFacturasQueryDto, FacturaResumenDto, FacturaDetalleDto
+  src/facturas/dto/                     ← ListarFacturasQueryDto, FacturaResumenDto, CabeceraFacturaDto
   src/salud/salud.controller.ts
   test/
 ```
@@ -50,7 +54,7 @@ backend/facturas-service/
 | Método y ruta | Respuesta | Caché |
 |---|---|---|
 | `GET /api/facturas?pagina=1&tamano=20&buscar=` | `{ datos: FacturaResumen[], total, pagina, tamano }`. `buscar` filtra por nombre de cliente o número de orden. Orden: `order_date DESC, order_id DESC`. | `fact:lista:p{pagina}:t{tamano}:q{buscar}` |
-| `GET /api/facturas/:id` | `{ factura: { orderId, fecha, cliente, enviarA, ciudad, pais, flete, ... }, lineas: [{ productId, producto, precioUnitario, cantidad, descuento, subtotal }], totalLineas }` o 404 | `fact:item:{id}` |
+| `GET /api/facturas/:id` | Cabecera: `{ orderId, fecha, fechaRequerida, fechaEnvio, clienteId, cliente, enviarA, ciudad, pais, flete }` o 404. Sin líneas. | `fact:cab:{id}` |
 | `GET /api/facturas/salud` | `{ servicio, entorno, redis: { ok, ms, host }, postgres: { ok, ms, host, facturas } }` | — |
 
 Toda respuesta de datos lleva las cabeceras `X-Origen-Dato: redis | postgres` y `X-Tiempo-Ms`.
@@ -72,16 +76,8 @@ ORDER BY o.order_date DESC, o.order_id DESC
 LIMIT $2 OFFSET $3;
 ```
 
-Detalle de una factura:
-
-```sql
-SELECT od.product_id, p.product_name, od.unit_price, od.quantity, od.discount,
-       ROUND((od.unit_price * od.quantity * (1 - od.discount))::numeric, 2) AS subtotal
-FROM order_details od
-JOIN products p ON p.product_id = od.product_id
-WHERE od.order_id = $1
-ORDER BY od.product_id;
-```
+Cabecera de una factura: `SQL_CABECERA` en `facturas.repository.ts` (`orders` + `customers`, `WHERE o.order_id = $1`).
+La consulta del detalle (`order_details` + `products`) está en `detalle-facturas-service`.
 
 Comprueba los nombres de columnas con `\d orders` y `\d order_details` antes de implementar.
 
@@ -89,6 +85,8 @@ Comprueba los nombres de columnas con `\d orders` y `\d order_details` antes de 
 
 - Solo `SELECT`. El usuario `nw_lector` no tiene permiso de escritura: no intentes `INSERT`/`UPDATE`/`DELETE`.
 - Todo SQL en `facturas.repository.ts`, parametrizado. Nunca concatenar texto del usuario.
+- Claves de Redis con prefijo `fact:` (el prefijo `detfact:` es del otro microservicio).
+- No llamar a `detalle-facturas-service` desde aquí.
 - La lógica de caché solo en `cache.service.ts`; si Redis falla → advertencia en log y respuesta desde PostgreSQL.
 - No guardar en caché resultados vacíos ni 404.
 - No registrar en logs nombres de clientes ni direcciones.

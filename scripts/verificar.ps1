@@ -41,7 +41,7 @@ ssh "${Usuario}@${IpVm1}" "nc -zv -w 3 $IpVm2 6379; nc -zv -w 3 $IpVm3 5432"
 Write-Host ""
 # 3) Endpoints de salud a través del gateway: si responden, todo el camino funciona.
 Write-Host "== Salud de los servicios (a través del gateway) =="
-foreach ($ruta in @("gateway/salud", "facturas/salud")) {
+foreach ($ruta in @("gateway/salud", "facturas/salud", "detalle-facturas/salud")) {
   try {
     # Petición HTTP GET con 5 s de límite; la respuesta JSON se muestra formateada.
     $r = Invoke-RestMethod -Uri "http://$IpVm1/api/$ruta" -TimeoutSec 5

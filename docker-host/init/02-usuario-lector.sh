@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Se ejecuta automáticamente la primera vez que arranca el contenedor de PostgreSQL de desarrollo,
-# después de 01-northwind.sql. Crea el usuario de solo lectura que usa facturas-service.
+# después de 01-northwind.sql. Crea el usuario de solo lectura que usan los dos microservicios.
 set -euo pipefail
 
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
