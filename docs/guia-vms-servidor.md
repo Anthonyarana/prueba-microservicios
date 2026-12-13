@@ -12,7 +12,8 @@ Variante de [guia-vms-desktop.md](guia-vms-desktop.md) con:
 memoria (Redis funciona con 1 GB y PostgreSQL con 1,5–2 GB, frente a 3–4 GB con escritorio) y es como se
 instalan en la vida real. La VM 1 sigue con escritorio para poder abrir el navegador y mirar los contenedores.
 
-Al final está el **plan para pedírselo a una IA**.
+Al final está el **plan para pedírselo a una IA**. Cuando todo esté instalado, el guion para enseñarlo
+funcionando está en [demostracion-servidor.md](demostracion-servidor.md).
 
 ## 1. Diferencias con la versión Desktop
 

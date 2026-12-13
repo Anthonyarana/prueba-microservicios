@@ -7,6 +7,9 @@ Al final está el **plan para pedírselo a una IA** (Claude Code) para que lo ha
 Si quieres Redis y PostgreSQL en **Ubuntu Server** (sin interfaz gráfica, menos memoria), usa
 [guia-vms-servidor.md](guia-vms-servidor.md).
 
+Cuando todo esté instalado, el guion para enseñarlo funcionando está en
+[demostracion-desktop.md](demostracion-desktop.md).
+
 ## 1. Qué vas a tener al final
 
 ```
