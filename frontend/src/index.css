@@ -1,3 +1,4 @@
+/* Carga Tailwind CSS: las clases de utilidad (bg-white, p-4, …) que usan los componentes. */
 @import "tailwindcss";
 
 /* Única animación de la página: el panel de detalle aparece con un fundido corto (150 ms).
@@ -13,9 +14,12 @@
   }
 }
 
+/* Clase que aplica la animación (la usa el panel de detalle). */
 .animar-aparicion {
   animation: aparecer 150ms ease-out;
 }
+
+/* Accesibilidad: si el sistema pide reducir el movimiento, no se anima. */
 
 @media (prefers-reduced-motion: reduce) {
   .animar-aparicion {

@@ -1,7 +1,9 @@
+// Pruebas unitarias del patrón cache-aside (CacheService) con un Redis simulado.
 import { describe, expect, it, vi } from 'vitest';
 import { CacheService } from '../src/cache/cache.service.js';
 import type { RedisService } from '../src/redis/redis.service.js';
 
+/** Redis falso: por defecto get devuelve null (no hay dato) y set funciona; se puede cambiar cualquiera. */
 function redisSimulado(sobrescribir: Partial<Record<'get' | 'set', unknown>> = {}) {
   return {
     caido: false,

@@ -2,22 +2,31 @@
 # Redis (VM 2) y PostgreSQL (VM 3) están en otras máquinas: NO van en este archivo.
 # Las variables salen del archivo .env de esta carpeta (copiar desde .env.example).
 services:
+  # Gateway Nginx: la ÚNICA puerta de entrada desde el host.
   gateway:
     image: nginx:stable-alpine
+    # Publica el puerto 80 de la VM hacia el puerto 80 del contenedor.
     ports:
       - "80:80"
+    # Monta nuestra configuración de Nginx en solo lectura (:ro).
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    # Arranca después del microservicio.
     depends_on:
       - facturas-service
+    # Se vuelve a levantar si se cae o al reiniciar la VM (salvo que se pare a mano).
     restart: unless-stopped
 
+  # Microservicio NestJS. Sin "ports": no es accesible desde fuera, solo desde el gateway.
   facturas-service:
+    # Construye la imagen con el Dockerfile de ./facturas-service.
     build:
       context: ./facturas-service
+    # Variables de entorno del servicio. Las ${...} se leen del archivo .env de esta carpeta.
     environment:
       PORT: "3001"
       NODE_ENV: production
+      # Aparece en /salud y en la franja del frontend ("Entorno: VM1").
       NOMBRE_ENTORNO: VM1
       DATABASE_URL: ${DATABASE_URL}
       REDIS_URL: ${REDIS_URL}

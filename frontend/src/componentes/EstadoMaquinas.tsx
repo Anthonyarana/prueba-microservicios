@@ -1,19 +1,25 @@
+// Franja "Estado de las máquinas": muestra si cada una de las 4 máquinas responde.
 import { useQuery } from '@tanstack/react-query'
 import { hostApi } from '../api/cliente'
 import { salud } from '../api/facturas'
 
+/** Datos de una tarjeta de la franja. */
 interface Maquina {
+  /** Host, API, Redis o PostgreSQL. */
   nombre: string
   /** Papel en la arquitectura de 4 máquinas. */
   rol: string
   /** host:puerto real que se está usando (nunca escrito en el código: sale de VITE_API_URL y de /salud). */
   direccion: string
+  /** Tiempo de respuesta, número de facturas o "caído". */
   detalle: string
   /** null = todavía comprobando. */
   ok: boolean | null
 }
 
+/** Tarjeta de una máquina: punto de color, nombre, rol, dirección y detalle. */
 function Indicador({ nombre, rol, direccion, detalle, ok }: Maquina) {
+  // Color del punto y texto para lectores de pantalla: gris = comprobando, verde = en línea, rojo = sin respuesta.
   const punto = ok === null ? 'bg-gray-300' : ok ? 'bg-green-500' : 'bg-red-500'
   const estado = ok === null ? 'comprobando' : ok ? 'en línea' : 'sin respuesta'
   return (
@@ -38,6 +44,7 @@ function Indicador({ nombre, rol, direccion, detalle, ok }: Maquina) {
   )
 }
 
+/** 12 → "12 ms"; null → "sin respuesta". */
 const ms = (valor: number | null) => (valor === null ? 'sin respuesta' : `${valor} ms`)
 
 // Franja con el estado de las 4 máquinas, a partir de GET /api/facturas/salud (cada 5 s).
@@ -46,15 +53,19 @@ export function EstadoMaquinas() {
   const consulta = useQuery({
     queryKey: ['salud'],
     queryFn: salud,
+    // Se vuelve a preguntar cada 5 s: si se apaga Redis o PostgreSQL, la franja cambia sola.
     refetchInterval: 5000,
   })
 
+  // Última respuesta de /salud (undefined si aún no llegó o si falló).
   const s = consulta.data?.datos
   const cargando = consulta.isPending
   // Si /salud no responde, la API está caída y no se sabe nada de Redis ni de PostgreSQL.
   const sinApi = !s && !cargando
   const desconocido = cargando ? '…' : 'sin respuesta'
 
+  // Las 4 tarjetas. Host siempre está en línea (es este navegador);
+  // la API está bien si /salud respondió; Redis y PostgreSQL según lo que diga /salud.
   const maquinas: Maquina[] = [
     { nombre: 'Host', rol: 'Frontend', direccion: window.location.host, detalle: 'este navegador', ok: true },
     {

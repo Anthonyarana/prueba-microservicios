@@ -8,11 +8,15 @@ const estilos: Record<Origen, { texto: string; clases: string }> = {
 }
 
 interface Props {
+  /** 'redis' o 'postgres' (cabecera X-Origen-Dato). */
   origen: Origen
+  /** Milisegundos (cabecera X-Tiempo-Ms). */
   ms: number
 }
 
+// Muestra, por ejemplo, "Redis · 12 ms" (naranja) o "PostgreSQL · 150 ms" (azul).
 export function InsigniaOrigen({ origen, ms }: Props) {
+  // Texto y colores según el origen.
   const { texto, clases } = estilos[origen]
   return (
     <span

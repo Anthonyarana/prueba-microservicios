@@ -8,6 +8,7 @@ import type { ConOrigen, Origen } from '../tipos/facturas'
 
 /** Error de la API con el código HTTP (0 = no hubo respuesta). */
 export class ErrorApi extends Error {
+  /** Código HTTP: 400, 404, 500… o 0 si el servicio no respondió. */
   readonly estado: number
 
   constructor(mensaje: string, estado: number) {
@@ -17,6 +18,7 @@ export class ErrorApi extends Error {
   }
 }
 
+// URL base de la API sin la barra final (así "${urlBase}/facturas" nunca queda con doble barra).
 const urlBase = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '')
 
 /** host:puerto de la API, tomado de VITE_API_URL (para la franja de estado). */
@@ -28,6 +30,7 @@ export const hostApi = (() => {
   }
 })()
 
+/** Cabecera X-Origen-Dato → 'redis' o 'postgres' (si falta, se asume PostgreSQL). */
 function leerOrigen(valor: string | null): Origen {
   return valor === 'redis' ? 'redis' : 'postgres'
 }
@@ -49,18 +52,23 @@ async function mensajeDeError(respuesta: Response): Promise<string | null> {
 
 /** Hace GET a `${VITE_API_URL}${ruta}` y devuelve el dato con su origen y tiempo. */
 export async function pedir<T>(ruta: string): Promise<ConOrigen<T>> {
+  // Sin URL configurada no se puede llamar a nada: error claro en vez de un fallo raro.
   if (!urlBase) {
     throw new ErrorApi('Falta VITE_API_URL en frontend/.env.local', 0)
   }
 
+  // Momento de inicio, por si el servicio no envía X-Tiempo-Ms.
   const inicio = performance.now()
   let respuesta: Response
   try {
+    // cache: 'no-store' → el navegador no reutiliza respuestas: la petición siempre llega al servicio.
     respuesta = await fetch(`${urlBase}${ruta}`, { cache: 'no-store' })
   } catch {
+    // fetch solo falla así cuando no hay respuesta (servicio apagado, red, CORS).
     throw new ErrorApi('No se pudo conectar con el servicio', 0)
   }
 
+  // Respuestas 4xx/5xx: se traduce el error a un mensaje en español.
   if (!respuesta.ok) {
     const mensaje = await mensajeDeError(respuesta)
     if (respuesta.status === 404) throw new ErrorApi(mensaje ?? 'Factura no encontrada', 404)
@@ -68,6 +76,7 @@ export async function pedir<T>(ruta: string): Promise<ConOrigen<T>> {
     throw new ErrorApi(`El servicio respondió con un error (${respuesta.status})`, respuesta.status)
   }
 
+  // Respuesta correcta: cuerpo JSON + cabeceras de la demostración.
   const datos = (await respuesta.json()) as T
   const msCabecera = Number(respuesta.headers.get('X-Tiempo-Ms'))
   return {

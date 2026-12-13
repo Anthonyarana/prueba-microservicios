@@ -6,10 +6,13 @@ import { BotonRecargar } from './BotonRecargar'
 import { EstadoError } from './EstadoError'
 import { InsigniaOrigen } from './InsigniaOrigen'
 
+// Facturas por página (el servicio admite de 1 a 100).
 const TAMANO_PAGINA = 20
 
 interface Props {
+  /** Factura abierta en el detalle, para resaltar su fila. */
   facturaElegida: number | null
+  /** Se llama al elegir una fila (clic, Enter o espacio). */
   onElegir: (orderId: number) => void
 }
 
@@ -34,15 +37,20 @@ function FilasCargando() {
 // En pantallas estrechas se ocultan País y Flete, y la fecha pasa debajo del cliente: N.º, Cliente y Total
 // siempre caben sin desplazamiento lateral.
 export function TablaFacturas({ facturaElegida, onElegir }: Props) {
+  // Página actual.
   const [pagina, setPagina] = useState(1)
+  // Lo que el usuario va escribiendo en la caja de búsqueda.
   const [texto, setTexto] = useState('')
+  // La búsqueda ya enviada (la que se usa en la consulta).
   const [buscar, setBuscar] = useState('')
 
+  // Pide GET /api/facturas. Cada vez que cambia la página o la búsqueda, cambia la clave y se pide de nuevo.
   const consulta = useQuery({
     queryKey: ['facturas', pagina, TAMANO_PAGINA, buscar],
     queryFn: () => listarFacturas(pagina, TAMANO_PAGINA, buscar),
   })
 
+  // Datos de la página y número total de páginas (al menos 1).
   const lista = consulta.data?.datos
   const totalPaginas = lista ? Math.max(1, Math.ceil(lista.total / TAMANO_PAGINA)) : 1
 
@@ -53,12 +61,14 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
     setBuscar(texto.trim())
   }
 
+  /** Quita el filtro y vuelve a la página 1. */
   function limpiarBusqueda() {
     setTexto('')
     setBuscar('')
     setPagina(1)
   }
 
+  /** Con teclado: Enter o espacio sobre una fila la abren, igual que un clic. */
   function teclaEnFila(evento: KeyboardEvent<HTMLTableRowElement>, orderId: number) {
     if (evento.key === 'Enter' || evento.key === ' ') {
       evento.preventDefault()
@@ -66,6 +76,7 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
     }
   }
 
+  // Clases comunes de los botones blancos (Limpiar, Anterior, Siguiente).
   const botonSecundario =
     'rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-700 transition-colors duration-150 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:cursor-not-allowed disabled:opacity-40'
 
@@ -74,6 +85,7 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
       aria-labelledby="titulo-facturas"
       className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl bg-white p-4 shadow-sm ring-1 ring-gray-200"
     >
+      {/* Cabecera: título, insignia de origen y Recargar. */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 id="titulo-facturas" className="text-lg font-semibold text-gray-900">
@@ -87,6 +99,7 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
         </div>
       </div>
 
+      {/* Buscador: máximo 100 caracteres, igual que el límite del servicio. */}
       <form onSubmit={enviarBusqueda} role="search" className="flex flex-wrap gap-2">
         <input
           type="search"
@@ -111,6 +124,7 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
         )}
       </form>
 
+      {/* Estados: cargando, error, sin resultados o la tabla con datos. */}
       {consulta.isPending && <FilasCargando />}
 
       {consulta.isError && (
@@ -156,6 +170,7 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
               </tr>
             </thead>
             <tbody>
+              {/* Una fila por factura; la elegida se resalta en azul. */}
               {lista.datos.map((f) => {
                 const elegida = f.orderId === facturaElegida
                 return (
@@ -200,6 +215,7 @@ export function TablaFacturas({ facturaElegida, onElegir }: Props) {
       )}
 
       {lista && lista.datos.length > 0 && (
+        // Paginación: Anterior / "Página X de Y · N facturas" / Siguiente. Desactivados en los extremos o mientras carga.
         <nav aria-label="Paginación" className="flex items-center justify-between gap-2 text-sm text-gray-600">
           <button
             type="button"

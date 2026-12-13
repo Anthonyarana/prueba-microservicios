@@ -9,6 +9,7 @@ import { SQL_CABECERA, SQL_CONTAR, SQL_LINEAS, SQL_LISTAR } from '../src/factura
 import { PostgresService } from '../src/postgres/postgres.service.js';
 import { RedisService } from '../src/redis/redis.service.js';
 
+// Configuración de prueba (contraseñas falsas "secreta" para comprobar que nunca salen en /salud).
 const config: Configuracion = {
   puerto: 0,
   databaseUrl: 'postgresql://nw_lector:secreta@localhost:5433/northwind',
@@ -18,6 +19,7 @@ const config: Configuracion = {
   nombreEntorno: 'host',
 };
 
+// Filas de ejemplo con datos reales de Northwind, tal como las devolvería PostgreSQL.
 const filaListado = {
   order_id: 11077, order_date: '1998-05-06', customer_id: 'RATTC', company_name: 'Rattlesnake Canyon Grocery',
   ship_country: 'USA', freight: 8.53, total: '1255.72',
@@ -58,6 +60,8 @@ class RedisEnMemoria {
 let app: INestApplication;
 let redis: RedisEnMemoria;
 
+// Antes de cada prueba: se crea la aplicación real (AppModule) cambiando la configuración,
+// PostgreSQL y Redis por las versiones simuladas, con el mismo prefijo y validación que main.ts.
 beforeEach(async () => {
   consultar.mockClear();
   redis = new RedisEnMemoria();
@@ -72,10 +76,12 @@ beforeEach(async () => {
   await app.init();
 });
 
+// Después de cada prueba se cierra la aplicación.
 afterEach(async () => {
   await app.close();
 });
 
+// Atajo para hacer peticiones HTTP a la aplicación de prueba (supertest).
 const api = () => request(app.getHttpServer());
 
 describe('GET /api/facturas (US1)', () => {

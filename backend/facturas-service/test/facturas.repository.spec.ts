@@ -1,3 +1,4 @@
+// Pruebas unitarias de las funciones auxiliares del repositorio (sin base de datos).
 import { describe, expect, it } from 'vitest';
 import { aDosDecimales, escaparPatronLike, mapearResumen } from '../src/facturas/facturas.repository.js';
 

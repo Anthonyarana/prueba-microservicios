@@ -1,5 +1,6 @@
 // Formato de montos, fechas y descuentos para mostrar en pantalla.
 
+// Formateador de números en español de Ecuador ("1.234,50"); se crea una vez y se reutiliza.
 const formatoMonto = new Intl.NumberFormat('es-EC', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -12,8 +13,10 @@ export function formatearMonto(valor: number): string {
 
 /** "1996-07-04" → "04/07/1996". Se parte el texto para no depender de la zona horaria. */
 export function formatearFecha(fecha: string | null): string {
+  // Sin fecha (por ejemplo, una factura sin enviar) se muestra una raya.
   if (!fecha) return '—'
   const [anio, mes, dia] = fecha.slice(0, 10).split('-')
+  // Si no tiene el formato esperado, se muestra tal cual.
   if (!anio || !mes || !dia) return fecha
   return `${dia}/${mes}/${anio}`
 }

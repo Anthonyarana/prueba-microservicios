@@ -1,6 +1,8 @@
+// Pruebas unitarias de la lectura y validación de variables de entorno.
 import { describe, expect, it } from 'vitest';
 import { cargarConfiguracion, hostDeUrl } from '../src/config/configuracion.js';
 
+// Juego de variables válido (con contraseñas de mentira); cada prueba quita o cambia una.
 const completo = {
   PORT: '3001', DATABASE_URL: 'postgresql://u:p@localhost:5433/northwind', REDIS_URL: 'redis://:p@localhost:6379',
   CORS_ORIGIN: 'http://localhost:5173', CACHE_TTL_SEGUNDOS: '60', NOMBRE_ENTORNO: 'host',

@@ -2,10 +2,15 @@
 # 1) Ver el nombre del adaptador Host-Only:   ip -br a     (normalmente enp0s8)
 # 2) Copiar este archivo a la VM:             sudo nano /etc/netplan/60-hostonly.yaml
 # 3) Permisos y aplicar:                       sudo chmod 600 /etc/netplan/60-hostonly.yaml && sudo netplan apply
+# 4) Solo en Ubuntu DESKTOP: añadir "  renderer: NetworkManager" debajo de la línea de versión
+#    (ver docs/guia-vms-desktop.md). En Ubuntu Server NO se añade (ver docs/guia-vms-servidor.md).
 network:
   version: 2
   ethernets:
+    # Adaptador 2 de VirtualBox (Host-Only). El adaptador 1 (NAT, internet) no se toca.
     enp0s8:
+      # Sin DHCP: la IP es siempre la misma.
       dhcp4: false
+      # IP fija y máscara /24 (red 192.168.56.0 - 192.168.56.255).
       addresses:
         - 192.168.56.12/24

@@ -1,5 +1,8 @@
+// Propiedades: qué hacer al pulsar y si la consulta está en curso.
 interface Props {
+  /** Vuelve a pedir los datos al servicio. */
   onClick: () => void
+  /** true mientras se espera la respuesta: el botón se desactiva. */
   cargando: boolean
 }
 

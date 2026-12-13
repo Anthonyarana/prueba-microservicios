@@ -3,26 +3,32 @@
 # de solo lectura nw_lector que usa facturas-service.
 # Uso (dentro de la VM 3):  sudo bash setup-postgres.sh
 # Contraseña: solo letras y números, mínimo 12 caracteres (va dentro de una URL).
+# Detener el script ante cualquier error, variable sin definir o fallo en una tubería.
 set -euo pipefail
 
+# IPs de la red Host-Only y origen del script SQL de Northwind.
 IP_PROPIA="192.168.56.12"
 IP_BACKEND="192.168.56.10"
 RED_HOSTONLY="192.168.56.0/24"
 URL_NORTHWIND="https://raw.githubusercontent.com/pthom/northwind_psql/master/northwind.sql"
 
+# Debe ejecutarse como root (con sudo).
 if [[ $EUID -ne 0 ]]; then echo "Ejecuta con sudo"; exit 1; fi
 
 # Si LECTOR_PASS viene como variable de entorno no se pregunta (útil para ejecución no interactiva).
 if [[ -z "${LECTOR_PASS:-}" ]]; then
   read -r -s -p "Contraseña para nw_lector (solo letras y números, 12+): " LECTOR_PASS; echo
 fi
+# Validación: 12+ caracteres, solo letras y números (así no rompe la URL postgresql://...).
 if [[ ! "$LECTOR_PASS" =~ ^[A-Za-z0-9]{12,}$ ]]; then
   echo "Debe tener al menos 12 caracteres, solo letras y números."; exit 1
 fi
 
+# Instala PostgreSQL (la versión que traiga Ubuntu) y curl para descargar Northwind.
 apt-get update
 apt-get install -y postgresql curl
 
+# Detecta la versión instalada (p. ej. 18) para encontrar su carpeta de configuración.
 PGVER="$(ls /etc/postgresql | sort -V | tail -1)"
 PGDIR="/etc/postgresql/${PGVER}/main"
 echo "PostgreSQL versión ${PGVER} en ${PGDIR}"
@@ -31,12 +37,15 @@ echo "PostgreSQL versión ${PGVER} en ${PGDIR}"
 sed -i "s/^#\?listen_addresses\s*=.*/listen_addresses = 'localhost,${IP_PROPIA}'/" "${PGDIR}/postgresql.conf"
 
 # 2) nw_lector solo puede entrar a northwind y solo desde la VM 1.
+# Se borra el bloque de una ejecución anterior y se añade la regla: conexión TCP (host) a la base
+# northwind, usuario nw_lector, solo desde la IP de la VM 1 (/32), con contraseña cifrada (scram-sha-256).
 sed -i '/# >>> laboratorio >>>/,/# <<< laboratorio <<</d' "${PGDIR}/pg_hba.conf"
 cat >> "${PGDIR}/pg_hba.conf" <<EOF
 # >>> laboratorio >>>
 host    northwind    nw_lector    ${IP_BACKEND}/32    scram-sha-256
 # <<< laboratorio <<<
 EOF
+# Reinicio para aplicar listen_addresses y pg_hba.conf.
 systemctl restart postgresql
 
 # 3) Base northwind (solo se carga si todavía no tiene la tabla orders).
@@ -53,6 +62,10 @@ else
 fi
 
 # 4) Usuario de solo lectura.
+# SQL que se ejecuta como administrador (postgres):
+#   - crea el rol nw_lector si no existe y le pone la contraseña (pasada como variable, no escrita en el SQL)
+#   - quita a PUBLIC el permiso de conectarse a northwind y se lo da solo a nw_lector
+#   - le da SELECT (solo lectura) sobre todas las tablas actuales y futuras del esquema public
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d northwind -v lector_pass="$LECTOR_PASS" <<'SQL'
 SELECT 'CREATE ROLE nw_lector LOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'nw_lector') \gexec
@@ -70,6 +83,7 @@ ufw allow from "$IP_BACKEND" to any port 5432 proto tcp
 ufw --force enable
 ufw status verbose
 
+# Comprobación final: deben salir 830 facturas y 2155 líneas.
 echo
 sudo -u postgres psql -d northwind -c "SELECT (SELECT count(*) FROM orders) AS facturas, (SELECT count(*) FROM order_details) AS lineas;"
 echo "Listo. En la VM 1 usa:"
