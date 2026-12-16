@@ -1,6 +1,8 @@
-// GET /api/facturas/salud: estado de Redis y PostgreSQL. Siempre 200 mientras la API esté viva.
+// GET /api/facturas/salud: estado de Redis, PostgreSQL y detalle-facturas-service (el otro microservicio,
+// visto desde aquí). Siempre 200 mientras la API esté viva: un detalle caído no cambia el estado propio.
 import { Controller, Get, Header, Inject } from '@nestjs/common';
 import { CONFIGURACION, type Configuracion } from '../config/configuracion.js';
+import { DetalleClienteService } from '../detalle-cliente/detalle-cliente.service.js';
 import { PostgresService } from '../postgres/postgres.service.js';
 import { RedisService } from '../redis/redis.service.js';
 
@@ -13,6 +15,8 @@ export interface RespuestaSalud {
   entorno: string;
   redis: { ok: boolean; ms: number | null; host: string };
   postgres: { ok: boolean; ms: number | null; host: string; facturas: number | null };
+  /** ¿Puede facturas-service comunicarse con detalle-facturas-service? (principio X). */
+  detalle: { ok: boolean; ms: number | null; host: string };
 }
 
 /** Ejecuta la comprobación con un límite de tiempo y mide cuánto tardó. */
@@ -42,14 +46,15 @@ export class SaludController {
     @Inject(RedisService) private readonly redis: RedisService,
     @Inject(PostgresService) private readonly pg: PostgresService,
     @Inject(CONFIGURACION) private readonly config: Configuracion,
+    @Inject(DetalleClienteService) private readonly detalleCliente: DetalleClienteService,
   ) {}
 
   @Get('salud')
   // no-store: el navegador nunca debe guardar esta respuesta; el estado se consulta en vivo.
   @Header('Cache-Control', 'no-store')
   async salud(): Promise<RespuestaSalud> {
-    // Las dos comprobaciones van en paralelo para que la respuesta sea rápida.
-    const [redis, postgres] = await Promise.all([
+    // Las tres comprobaciones van en paralelo para que la respuesta sea rápida.
+    const [redis, postgres, detalle] = await Promise.all([
       // Redis: un PING.
       medir(() => this.redis.ping()),
       // PostgreSQL: cuenta las facturas (también demuestra que nw_lector puede leer).
@@ -59,12 +64,15 @@ export class SaludController {
         );
         return fila?.facturas ?? null;
       }),
+      // detalle-facturas-service: su /salud, por la misma vía que la llamada interna (sin pasar por Nginx).
+      medir(() => this.detalleCliente.salud(LIMITE_MS)),
     ]);
     return {
       servicio: 'facturas-service',
       entorno: this.config.nombreEntorno,
       redis: { ok: redis.ok, ms: redis.ms, host: this.redis.host },
       postgres: { ok: postgres.ok, ms: postgres.ms, host: this.pg.host, facturas: postgres.valor },
+      detalle: { ok: detalle.ok, ms: detalle.ms, host: this.detalleCliente.host },
     };
   }
 }

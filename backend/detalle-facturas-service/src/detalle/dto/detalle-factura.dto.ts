@@ -1,4 +1,5 @@
-// DTO de salida: forma exacta del JSON que recibe el frontend en GET /api/detalle-facturas/:id.
+// DTO de salida: forma exacta del JSON de GET /api/detalle-facturas/:id. Lo recibe facturas-service, que tiene una
+// copia de LineaFacturaDto (src/detalle-cliente/dto/linea-factura.dto.ts): si cambia aquí, debe cambiar allí.
 
 /** Línea de detalle (order_details + products). */
 export interface LineaFacturaDto {

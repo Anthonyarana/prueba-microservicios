@@ -304,13 +304,16 @@ describe('caché y caída de Redis (US4)', () => {
 });
 
 describe('GET /api/facturas/salud (US5)', () => {
-  it('200 (no 400) con el estado de Redis y PostgreSQL, sin credenciales', async () => {
+  it('200 (no 400) con el estado de Redis, PostgreSQL y detalle-facturas-service, sin credenciales', async () => {
     const r = await api().get('/api/facturas/salud').expect(200);
     expect(r.body).toEqual({
       servicio: 'facturas-service', entorno: 'host',
       redis: { ok: true, ms: expect.any(Number), host: 'localhost:6379' },
       postgres: { ok: true, ms: expect.any(Number), host: 'localhost:5433', facturas: 830 },
+      detalle: { ok: true, ms: expect.any(Number), host: new URL(detalle.url).host },
     });
+    // La comprobación fue a la salud del detalle (no a una factura).
+    expect(detalle.peticiones).toEqual(['/api/detalle-facturas/salud']);
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.headers['x-origen-dato']).toBeUndefined();
     expect(JSON.stringify(r.body)).not.toMatch(/@|secreta/);
@@ -320,6 +323,15 @@ describe('GET /api/facturas/salud (US5)', () => {
     redis.fallar = true;
     const r = await api().get('/api/facturas/salud').expect(200);
     expect(r.body.redis).toEqual({ ok: false, ms: null, host: 'localhost:6379' });
+    expect(r.body.postgres.ok).toBe(true);
+  });
+
+  it('con detalle-facturas-service apagado → detalle.ok false y ms null; lo demás sigue igual (003, US4)', async () => {
+    await detalle.apagar();
+    const r = await api().get('/api/facturas/salud').expect(200);
+    expect(r.body.detalle).toEqual({ ok: false, ms: null, host: new URL(detalle.url).host });
+    expect(r.body.servicio).toBe('facturas-service');
+    expect(r.body.redis.ok).toBe(true);
     expect(r.body.postgres.ok).toBe(true);
   });
 });

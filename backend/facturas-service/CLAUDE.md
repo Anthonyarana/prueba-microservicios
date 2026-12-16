@@ -4,8 +4,10 @@ Microservicio NestJS **de solo lectura**. Consulta las facturas (`orders`): el l
 una, en PostgreSQL (base `northwind`) con caché en Redis (patrón cache-aside).
 
 Las **líneas** de una factura (`order_details`) las da el otro microservicio, `detalle-facturas-service`
-(ver su `CLAUDE.md`). **No se llaman entre sí**: el frontend pide a cada uno lo suyo. Aquí `order_details`
-solo se usa para calcular el total de cada factura en el listado.
+(ver su `CLAUDE.md`). **Este servicio lo llama por HTTP** para devolver la factura completa
+(principio X de la constitución): dirección en `DETALLE_FACTURAS_URL`, límite de 2 s, sin pasar por Nginx,
+y si el detalle falla responde igual con la cabecera y las líneas "no disponibles" con su motivo. El detalle nunca
+llama aquí. `order_details` solo se lee directamente para el total de cada factura del listado.
 
 | Entorno | Corre en | PostgreSQL | Redis |
 |---|---|---|---|
@@ -17,7 +19,8 @@ El código es el mismo: solo cambian las variables de entorno.
 ## Stack
 
 NestJS + TypeScript estricto · `pg` (node-postgres, SQL explícito) · `ioredis` · `class-validator` ·
-pruebas con Jest (las que trae Nest). **Sin ORM**: el docente pide ver el `SELECT`.
+pruebas con Vitest + `supertest` · llamada al detalle con el `fetch` de Node (sin librerías).
+**Sin ORM**: el docente pide ver el `SELECT`.
 
 ## Estructura
 
@@ -33,9 +36,13 @@ backend/facturas-service/
   src/facturas/facturas.controller.ts
   src/facturas/facturas.service.ts
   src/facturas/facturas.repository.ts   ← SOLO aquí van las consultas SQL
-  src/facturas/dto/                     ← ListarFacturasQueryDto, FacturaResumenDto, CabeceraFacturaDto
+  src/facturas/dto/                     ← ListarFacturasQueryDto, FacturaResumenDto, CabeceraFacturaDto,
+                                           FacturaCompletaDto (cabecera + bloque de líneas + llamada interna)
+  src/detalle-cliente/detalle-cliente.service.ts ← ÚNICO lugar que llama a detalle-facturas-service (fetch +
+                                           AbortSignal.timeout, nunca lanza, una línea de log por llamada)
+  src/detalle-cliente/dto/linea-factura.dto.ts   ← copia de LineaFacturaDto del detalle (deben coincidir)
   src/salud/salud.controller.ts
-  test/
+  test/servidor-detalle-falso.ts        ← servidor node:http que hace de detalle en las pruebas
 ```
 
 ## Variables de entorno
@@ -48,16 +55,19 @@ backend/facturas-service/
 | `CORS_ORIGIN` | `http://localhost:5173` | `http://localhost:5173` |
 | `CACHE_TTL_SEGUNDOS` | `60` | `60` |
 | `NOMBRE_ENTORNO` | `host` | `VM1` (se muestra en `/salud`) |
+| `DETALLE_FACTURAS_URL` | `http://localhost:3002` | `http://detalle-facturas-service:3002` (compose) o `http://127.0.0.1:3002` (systemd) |
+| `DETALLE_TIMEOUT_MS` | `2000` (opcional) | `2000` |
 
 ## Endpoints
 
 | Método y ruta | Respuesta | Caché |
 |---|---|---|
 | `GET /api/facturas?pagina=1&tamano=20&buscar=` | `{ datos: FacturaResumen[], total, pagina, tamano }`. `buscar` filtra por nombre de cliente o número de orden. Orden: `order_date DESC, order_id DESC`. | `fact:lista:p{pagina}:t{tamano}:q{buscar}` |
-| `GET /api/facturas/:id` | Cabecera: `{ orderId, fecha, fechaRequerida, fechaEnvio, clienteId, cliente, enviarA, ciudad, pais, flete }` o 404. Sin líneas. | `fact:cab:{id}` |
-| `GET /api/facturas/salud` | `{ servicio, entorno, redis: { ok, ms, host }, postgres: { ok, ms, host, facturas } }` | — |
+| `GET /api/facturas/:id` | Factura completa: `{ cabecera, origenCabecera, msCabecera, lineas, llamada }`. `lineas` es `{ disponible: true, lineas, totalLineas, origen, ms }` o `{ disponible: false, motivo, mensaje }` (`inaccesible`, `tiempo-agotado`, `error`, `sin-lineas`). 404 si no existe (sin llamar al detalle). Contrato: `specs/003-comunicacion-microservicios/contracts/api-facturas-completa.md` | Solo `fact:cab:{id}`; la respuesta completa no se cachea |
+| `GET /api/facturas/salud` | `{ servicio, entorno, redis: { ok, ms, host }, postgres: { ok, ms, host, facturas }, detalle: { ok, ms, host } }` | — |
 
-Toda respuesta de datos lleva las cabeceras `X-Origen-Dato: redis | postgres` y `X-Tiempo-Ms`.
+Toda respuesta de datos lleva las cabeceras `X-Origen-Dato: redis | postgres` y `X-Tiempo-Ms`. La factura completa
+añade `X-Origen-Lineas` (`redis` | `postgres` | `no-disponible`) y `X-Tiempo-Llamada-Ms`.
 `pagina` ≥ 1, `tamano` entre 1 y 100, `id` entero positivo: validar con DTO.
 
 ## Consultas de referencia (Northwind de pthom/northwind_psql)
@@ -86,13 +96,14 @@ Comprueba los nombres de columnas con `\d orders` y `\d order_details` antes de 
 - Solo `SELECT`. El usuario `nw_lector` no tiene permiso de escritura: no intentes `INSERT`/`UPDATE`/`DELETE`.
 - Todo SQL en `facturas.repository.ts`, parametrizado. Nunca concatenar texto del usuario.
 - Claves de Redis con prefijo `fact:` (el prefijo `detfact:` es del otro microservicio).
-- No llamar a `detalle-facturas-service` desde aquí.
+- La llamada a `detalle-facturas-service` solo en `detalle-cliente.service.ts`: dirección por variable, con límite,
+  sin reintentos, sin leer sus claves `detfact:` ni `order_details` para las líneas. Nunca debe tumbar la factura.
 - La lógica de caché solo en `cache.service.ts`; si Redis falla → advertencia en log y respuesta desde PostgreSQL.
 - No guardar en caché resultados vacíos ni 404.
 - No registrar en logs nombres de clientes ni direcciones.
 - Convertir `real`/`numeric` a `number` con 2 decimales en los DTO.
-- `main.ts`: `app.setGlobalPrefix('api/facturas')`, `app.enableCors({ origin: process.env.CORS_ORIGIN,
-  exposedHeaders: ['X-Origen-Dato', 'X-Tiempo-Ms'] })`.
+- `main.ts`: `app.setGlobalPrefix('api/facturas')`, `app.enableCors({ origin: config.corsOrigin,
+  exposedHeaders: ['X-Origen-Dato', 'X-Tiempo-Ms', 'X-Origen-Lineas', 'X-Tiempo-Llamada-Ms'] })`.
 
 ## Dockerfile
 

@@ -1,5 +1,5 @@
 // Franja "Estado de las máquinas": muestra si responden el host, los 2 microservicios de la VM 1,
-// Redis (VM 2) y PostgreSQL (VM 3).
+// la comunicación entre ellos (facturas → detalle), Redis (VM 2) y PostgreSQL (VM 3).
 import { useQuery } from '@tanstack/react-query'
 import { hostDe } from '../api/cliente'
 import { saludDetalle } from '../api/detalle-facturas'
@@ -8,7 +8,7 @@ import type { EstadoConexion } from '../tipos/facturas'
 
 /** Datos de una tarjeta de la franja. */
 interface Maquina {
-  /** Host, Facturas, Detalle, Redis o PostgreSQL. */
+  /** Host, Facturas, Detalle, Facturas → Detalle, Redis o PostgreSQL. */
   nombre: string
   /** Papel en la arquitectura de 4 máquinas. */
   rol: string
@@ -27,7 +27,7 @@ function Indicador({ nombre, rol, direccion, detalle, ok }: Maquina) {
   const estado = ok === null ? 'comprobando' : ok ? 'en línea' : 'sin respuesta'
   return (
     <li
-      className={`flex min-w-0 flex-col gap-0.5 rounded-lg bg-white px-3 py-2 ring-1 max-sm:last:col-span-2 ${ok === false ? 'ring-red-200' : 'ring-gray-200'}`}
+      className={`flex min-w-0 flex-col gap-0.5 rounded-lg bg-white px-3 py-2 ring-1 ${ok === false ? 'ring-red-200' : 'ring-gray-200'}`}
     >
       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
         <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${punto}`} aria-hidden="true" />
@@ -101,11 +101,31 @@ export function EstadoMaquinas() {
     .filter(Boolean)
     .join(' · ')
 
-  // Las 5 tarjetas. Host siempre está en línea (es este navegador).
+  // Comunicación facturas → detalle, según la salud de facturas-service (la llamada interna, sin Nginx).
+  // Es distinta de la tarjeta "Detalle", que es lo que ve el navegador a través del gateway.
+  // Si facturas-service no responde, no se sabe nada de su comunicación: gris mientras carga, rojo después.
+  const comunicacion: Maquina = sf
+    ? {
+        nombre: 'Facturas → Detalle',
+        rol: 'VM 1',
+        direccion: sf.detalle.host,
+        detalle: sf.detalle.ok ? `llamada interna · ${ms(sf.detalle.ms)}` : 'sin respuesta',
+        ok: sf.detalle.ok,
+      }
+    : {
+        nombre: 'Facturas → Detalle',
+        rol: 'VM 1',
+        direccion: '—',
+        detalle: facturas.isPending ? '…' : 'facturas-service no responde',
+        ok: facturas.isPending ? null : false,
+      }
+
+  // Las 6 tarjetas. Host siempre está en línea (es este navegador).
   const maquinas: Maquina[] = [
     { nombre: 'Host', rol: 'Frontend', direccion: window.location.host, detalle: 'este navegador', ok: true },
     servicio('Facturas', sf, facturas, hostDe('facturas')),
     servicio('Detalle', sd, detalle, hostDe('detalle')),
+    comunicacion,
     {
       nombre: 'Redis',
       rol: 'VM 2',
@@ -135,8 +155,8 @@ export function EstadoMaquinas() {
           · se actualiza cada 5 s
         </span>
       </div>
-      {/* 2 columnas en móvil (la última tarjeta, PostgreSQL, ocupa la fila entera), 3 en tableta y 5 en escritorio. */}
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+      {/* 2 columnas en móvil, 3 en tableta y 6 en escritorio grande (3 + 3 en escritorio mediano). */}
+      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
         {maquinas.map((m) => (
           <Indicador key={m.nombre} {...m} />
         ))}

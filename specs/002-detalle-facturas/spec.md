@@ -6,6 +6,12 @@
 
 **Estado**: Implementada (documentada después de construirla, a partir del código y de la constitución 2.0.0)
 
+> **Enmienda por [003-comunicacion-microservicios](../003-comunicacion-microservicios/spec.md)** (constitución 3.0.0, principio X): el docente confirmó que los
+> microservicios **deben comunicarse**. `detalle-facturas-service` pasa a ser llamado por `facturas-service` (además
+> de por `curl`; el navegador solo le pide la salud) y su contrato no cambia. Sigue sin llamar a nadie (FR-010 se
+> mantiene). La historia 2 ("sin que los servicios se llamen"), la respuesta de la sesión de aclaración y SC-006
+> quedan sustituidas por 003: ahora es `facturas-service` quien junta cabecera y líneas.
+
 **Entrada**: Descripción del usuario: "El enunciado pide dos microservicios que no se llamen entre sí. Crear
 `detalle-facturas-service`, un segundo microservicio de solo lectura que devuelve las líneas de detalle de una
 factura (order_details): producto, precio unitario, cantidad, descuento y subtotal, con el total de las líneas.

@@ -23,4 +23,14 @@ describe('configuracion', () => {
     expect(hostDeUrl(completo.REDIS_URL, 6379)).toBe('localhost:6379');
     expect(hostDeUrl('redis://192.168.56.11', 6379)).toBe('192.168.56.11:6379');
   });
+
+  it('arranca solo con sus 6 variables, sin ninguna que apunte a facturas-service (003, US5)', () => {
+    // Puerto propio del detalle (3002); el 3001 es el de facturas-service.
+    const c = cargarConfiguracion({ ...completo, PORT: '3002' });
+    expect(Object.keys(completo).sort()).toEqual(
+      ['CACHE_TTL_SEGUNDOS', 'CORS_ORIGIN', 'DATABASE_URL', 'NOMBRE_ENTORNO', 'PORT', 'REDIS_URL'],
+    );
+    // Ningún valor de la configuración habla de facturas-service ni de su puerto.
+    expect(JSON.stringify(c)).not.toMatch(/FACTURAS|facturas-service|3001/i);
+  });
 });

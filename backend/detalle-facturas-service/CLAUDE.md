@@ -4,7 +4,8 @@ Microservicio NestJS **de solo lectura**. Devuelve las **líneas de detalle** de
 con el nombre del producto de `products`) y su total, con caché en Redis (patrón cache-aside).
 
 Es el segundo microservicio del laboratorio. El primero, `facturas-service`, da el listado y la cabecera
-(`orders`). **No se llaman entre sí**: el frontend pide a cada uno lo suyo y junta las respuestas.
+(`orders`) y **llama a este servicio** (`GET /api/detalle-facturas/:id`) para armar la factura completa. Este
+servicio **no llama a nadie** (dependencia en un solo sentido, principio X). El navegador solo le pide su `/salud`.
 
 | Entorno | Corre en | PostgreSQL | Redis |
 |---|---|---|---|
@@ -39,7 +40,9 @@ leen el mismo `backend/.env`.
 - Solo `SELECT` sobre `order_details` y `products`, parametrizado, en `detalle.repository.ts`.
 - Claves de Redis con prefijo `detfact:` y siempre con TTL. Si Redis falla, se responde desde PostgreSQL.
 - No guardar en caché resultados vacíos ni 404. No registrar en logs datos de clientes.
-- No llamar a `facturas-service` (el enunciado prohíbe llamadas entre microservicios).
+- No llamar a `facturas-service` (la dependencia es en un solo sentido).
+- El contrato de `GET /api/detalle-facturas/:id` (cuerpo y cabeceras `X-Origen-Dato`/`X-Tiempo-Ms`) lo usa
+  `facturas-service`, que tiene una copia de `LineaFacturaDto`: no lo cambies sin cambiar también allí.
 
 ## Comandos
 

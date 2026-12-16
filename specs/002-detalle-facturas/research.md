@@ -18,6 +18,10 @@ reutilizan sin cambios.
 
 ## 2. Sin llamadas entre microservicios: el frontend junta los datos
 
+> **Sustituida** por la decisión 1 de [003/research.md](../003-comunicacion-microservicios/research.md):
+> `facturas-service` pide las líneas a `detalle-facturas-service` por HTTP (fetch de Node, límite de 2 s,
+> degradación) y el frontend hace una sola petición. Se conserva como historia.
+
 - **Decisión**: `DetalleFactura.tsx` lanza dos `useQuery` a la vez (`['factura-cabecera', id, apertura]` y
   `['factura-lineas', id, apertura]`) y pinta cada parte cuando llega. Cada una tiene su insignia y su error.
 - **Razón**: cumple el principio X de la constitución y muestra en la demostración que los servicios son

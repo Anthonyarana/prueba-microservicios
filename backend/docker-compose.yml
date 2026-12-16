@@ -1,5 +1,6 @@
 # VM 1 (192.168.56.10): gateway + los 2 microservicios (facturas-service y detalle-facturas-service).
-# Los microservicios NO se llaman entre sí: el frontend pide a cada uno lo suyo a través del gateway.
+# facturas-service llama a detalle-facturas-service por la red interna de Docker (nombre del servicio, puerto 3002),
+# sin pasar por el gateway; nunca al revés. Si el detalle falla, facturas responde igual con la cabecera.
 # Redis (VM 2) y PostgreSQL (VM 3) están en otras máquinas: NO van en este archivo.
 # Las variables salen del archivo .env de esta carpeta (copiar desde .env.example).
 services:
@@ -19,7 +20,8 @@ services:
     # Se vuelve a levantar si se cae o al reiniciar la VM (salvo que se pare a mano).
     restart: unless-stopped
 
-  # Microservicio 1 (orders): listado y cabecera. Sin "ports": no es accesible desde fuera, solo desde el gateway.
+  # Microservicio 1 (orders): listado y factura completa (pide las líneas al microservicio 2).
+  # Sin "ports": no es accesible desde fuera, solo desde el gateway.
   facturas-service:
     # Construye la imagen con el Dockerfile de ./facturas-service.
     build:
@@ -34,9 +36,18 @@ services:
       REDIS_URL: ${REDIS_URL}
       CORS_ORIGIN: ${CORS_ORIGIN}
       CACHE_TTL_SEGUNDOS: ${CACHE_TTL_SEGUNDOS}
+      # Dirección de detalle-facturas-service dentro de Docker: el nombre del servicio lo resuelve el DNS de la
+      # red interna. No va en .env porque en el modo sin Docker es otra (http://127.0.0.1:3002).
+      DETALLE_FACTURAS_URL: http://detalle-facturas-service:3002
+      # Tiempo límite de esa llamada (ms).
+      DETALLE_TIMEOUT_MS: "2000"
+    # Arranca después del detalle (solo el orden: si el detalle cae, facturas sigue y degrada).
+    depends_on:
+      - detalle-facturas-service
     restart: unless-stopped
 
-  # Microservicio 2 (order_details): líneas de una factura. Tampoco publica puertos.
+  # Microservicio 2 (order_details): líneas de una factura. Lo llama facturas-service; él no llama a nadie.
+  # Tampoco publica puertos.
   # Usa la misma base (nw_lector) y el mismo Redis, con su propio prefijo de claves (detfact:).
   detalle-facturas-service:
     build:

@@ -12,8 +12,11 @@ Hay dos microservicios con la misma estructura (controlador → servicio → rep
 | `backend/facturas-service` | `orders`, `customers` | `src/facturas/facturas.repository.ts` | `fact:` |
 | `backend/detalle-facturas-service` | `order_details`, `products` | `src/detalle/detalle.repository.ts` | `detfact:` |
 
-Pon el endpoint en el microservicio dueño de la tabla. **Un microservicio nunca llama al otro**: si una pantalla
-necesita datos de los dos, el frontend hace las dos peticiones y los junta. Lee el `CLAUDE.md` del servicio.
+Pon el endpoint en el microservicio dueño de la tabla. Cada servicio lee **solo** sus tablas y su prefijo. Si una
+respuesta necesita datos del otro, la única vía es la llamada controlada `facturas-service` → `detalle-facturas-service`
+(`src/detalle-cliente/detalle-cliente.service.ts`: dirección por `DETALLE_FACTURAS_URL`, límite de tiempo,
+degradación si falla, nunca al revés; principio X). La respuesta que junta las dos partes no se cachea. Lee el
+`CLAUDE.md` del servicio.
 
 ## Pasos
 

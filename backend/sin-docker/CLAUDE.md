@@ -18,4 +18,6 @@ gestionados por systemd y Nginx instalado con `apt`. Guía completa: `docs/guia-
 - Los dos modos usan el puerto 80: nunca encender uno sin parar el otro (usar siempre `cambiar-modo.sh`).
 - `instalar.sh` y `cambiar-modo.sh` necesitan `sudo`: los ejecuta el usuario (`ssh -t`), no Claude.
 - Se usa el **mismo** `backend/.env` que Docker. No crear `.env` dentro de las carpetas de los servicios.
+- `DETALLE_FACTURAS_URL` (`http://127.0.0.1:3002`) va en la plantilla `facturas-service.service`, no en `.env`:
+  en Docker la dirección es otra. Si cambia una plantilla, el usuario vuelve a ejecutar `instalar.sh`.
 - No abrir los puertos 3001 ni 3002 en `ufw`: solo 22 y 80.

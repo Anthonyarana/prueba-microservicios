@@ -73,7 +73,7 @@ Igual que C, cambiando:
 
 ```bash
 cd ~/lab/backend
-grep -rn "fetch(" facturas-service/src            # 1 resultado: detalle-cliente.service.ts
+grep -rn "fetch(" facturas-service/src            # 2 resultados, los dos en detalle-cliente.service.ts (líneas y salud)
 grep -rn -E "3001|/api/facturas|fetch\(" detalle-facturas-service/src   # vacío: el detalle no llama a nadie
 grep -rn -E "192\.168|127\.0\.0\.1|localhost" facturas-service/src     # vacío: la dirección viene de la variable
 ```

@@ -1,4 +1,6 @@
 // Controlador HTTP del detalle de facturas: valida el id, llama al servicio y añade las cabeceras de la demostración.
+// GET /api/detalle-facturas/:id lo usa facturas-service para la factura completa: copia X-Origen-Dato y X-Tiempo-Ms
+// en su respuesta. Por eso este contrato no puede cambiar sin cambiar también el de facturas-service.
 import { BadRequestException, Controller, Get, Inject, Param, ParseIntPipe, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { DetalleFacturaDto } from './dto/detalle-factura.dto.js';

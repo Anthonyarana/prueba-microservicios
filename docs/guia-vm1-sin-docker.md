@@ -99,6 +99,12 @@ cd backend && bash sin-docker/compilar.sh                     # sin sudo
 sudo systemctl restart facturas-service detalle-facturas-service
 ```
 
+Si el `git pull` cambió una plantilla `sin-docker/*.service`, hay que volver a crear las unidades con
+`sudo bash sin-docker/instalar.sh` (salta lo que ya está instalado) y después reiniciar los servicios. Ocurrió con
+la funcionalidad 003: la unidad de `facturas-service` trae `DETALLE_FACTURAS_URL=http://127.0.0.1:3002` (la
+dirección de `detalle-facturas-service`). Sin ella, `facturas-service` no arranca y `journalctl -u
+facturas-service` dice "Falta la variable de entorno DETALLE_FACTURAS_URL".
+
 (En modo Docker es un solo paso: `docker compose up -d --build`.)
 
 ## 6. Por qué el proyecto usa Docker (resumen para la exposición)

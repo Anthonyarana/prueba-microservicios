@@ -6,6 +6,12 @@
 
 **Estado**: Borrador
 
+> **Enmienda por [003-comunicacion-microservicios](../003-comunicacion-microservicios/spec.md)** (constitución 3.0.0, principio X): los dos microservicios
+> **sí se comunican**. `GET /api/facturas/:id` ya no devuelve solo la cabecera: `facturas-service` pide las líneas a
+> `detalle-facturas-service` por HTTP dentro de la VM 1 y devuelve la factura completa; si el detalle falla, responde
+> la cabecera y el motivo. El frontend hace una sola petición por factura. Lo que aquí dice "no se llaman entre sí" o
+> "la interfaz junta cabecera y líneas" queda sustituido por 003.
+
 **Entrada**: Descripción del usuario: "Consulta de facturas de Northwind (Entregable 1: todo en el host). El usuario
 ve una tabla con las facturas (orders): número de orden, fecha, cliente, país de envío, flete y total. La tabla
 está paginada de 20 en 20, se ordena de la más reciente a la más antigua y permite buscar por nombre de cliente o

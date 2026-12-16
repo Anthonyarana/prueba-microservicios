@@ -1,4 +1,6 @@
 // Pruebas de la API completa del detalle (Nest + ValidationPipe) con PostgreSQL y Redis simulados.
+// También son la prueba de la historia 5 de 003 ("el detalle no depende de facturas"): el servicio arranca y
+// responde sin facturas-service y sin ninguna variable que apunte a él.
 import { ValidationPipe, type INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';

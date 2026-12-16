@@ -20,14 +20,16 @@ Informe de impacto de la sincronización (Sync Impact Report)
   - ✅ .specify/templates/plan-template.md (la "Revisión de la constitución" se rellena por funcionalidad)
   - ✅ .specify/templates/spec-template.md (sin cambios)
   - ✅ .specify/templates/tasks-template.md (sin cambios)
-- Pendientes (siguen describiendo la regla anterior):
+- Pendientes (siguen describiendo la regla anterior) — estado tras implementar 003:
   - ✅ CLAUDE.md raíz (regla 11, presentación, flujo y variables)
-  - ⚠ Los CLAUDE.md de backend/, de cada servicio y de frontend/
-  - ⚠ .claude/skills/endpoint-cache-aside/SKILL.md, README.md y docs/arquitectura.md
-  - ⚠ docs/demostracion-desktop.md y docs/demostracion-servidor.md (escenarios y comprobaciones con grep)
-  - ⚠ specs/001-consulta-facturas y specs/002-detalle-facturas (contratos): se enmiendan desde
-    specs/003-comunicacion-microservicios
-  - ⚠ Código de facturas-service, del frontend y backend/.env.example; documento Word del sistema
+  - ✅ Los CLAUDE.md de backend/, backend/sin-docker/, de cada servicio y de frontend/ (003, T032–T034)
+  - ✅ .claude/skills/endpoint-cache-aside/SKILL.md, README.md y docs/arquitectura.md (003, T034–T035)
+  - ✅ docs/demostracion-desktop.md y docs/demostracion-servidor.md (003, T036) y docs/guia-vm1-sin-docker.md
+  - ✅ specs/001-consulta-facturas y specs/002-detalle-facturas: notas de enmienda que remiten a
+    specs/003-comunicacion-microservicios (003, T037)
+  - ✅ Código de facturas-service y del frontend, backend/.env.example, docker-compose.yml y la unidad
+    systemd de facturas-service (003, T001–T032)
+  - ⚠ Documento Word del sistema (fuera del repositorio): se actualiza con las capturas de la VM 1 (003, T042)
 -->
 
 # Constitución de lab-microservicios (facturas de Northwind)

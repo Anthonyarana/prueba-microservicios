@@ -2,7 +2,8 @@
 
 Microservicio 1 de 2. Tabla principal: `orders`. El microservicio 2 (`detalle-facturas-service`) tiene su propio
 contrato en [`specs/002-detalle-facturas/contracts/`](../../002-detalle-facturas/contracts/api-detalle-facturas.md).
-Los dos no se llaman entre sí.
+~~Los dos no se llaman entre sí.~~ **Enmienda por 003**: `facturas-service` llama a `detalle-facturas-service`
+para armar la factura completa (nunca al revés).
 
 Base en el host (Entregable 1): `http://localhost:3001/api/facturas`
 Base en la fase VMs (mismo contrato, por el gateway Nginx de la VM 1): `http://192.168.56.10/api/facturas`
@@ -44,6 +45,12 @@ Una página fuera de rango devuelve **200** con `datos: []` y el `total` real, y
 ---
 
 ## GET /api/facturas/:id
+
+> **Enmienda por [003-comunicacion-microservicios](../../003-comunicacion-microservicios/spec.md)**: esta ruta devuelve ahora la
+> **factura completa** (`{ cabecera, origenCabecera, msCabecera, lineas, llamada }`) con las cabeceras nuevas
+> `X-Origen-Lineas` y `X-Tiempo-Llamada-Ms`. Contrato vigente:
+> [api-facturas-completa.md](../../003-comunicacion-microservicios/contracts/api-facturas-completa.md). Lo que sigue
+> es el contrato original (solo cabecera), que se conserva como historia.
 
 **Solo la cabecera** de una factura (`orders` + `customers`). Las líneas las da el otro microservicio con
 `GET /api/detalle-facturas/:id`. Tipos en [data-model.md](../data-model.md#cabecerafactura-respuesta-de-la-cabecera).

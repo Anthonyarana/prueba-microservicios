@@ -5,7 +5,9 @@
 [Unit]
 Description=facturas-service: microservicio 1 del laboratorio (orders), sin Docker
 # Arranca cuando la red ya está lista (necesita llegar a Redis en la VM 2 y a PostgreSQL en la VM 3).
-After=network-online.target
+# Y después de detalle-facturas-service, al que llama (principio X). Solo es el orden de arranque: no se usa
+# Wants=/Requires= para que "systemctl stop detalle-facturas-service" deje a facturas vivo (y degradado).
+After=network-online.target detalle-facturas-service.service
 Wants=network-online.target
 
 [Service]
@@ -18,6 +20,11 @@ Environment=NODE_ENV=production
 Environment=PORT=3001
 # Aparece en /salud y en la franja del frontend: "Entorno: VM1-sin-docker".
 Environment=NOMBRE_ENTORNO=VM1-sin-docker
+# Dirección de detalle-facturas-service en este modo: el mismo equipo, sin pasar por Nginx.
+# (En Docker es http://detalle-facturas-service:3002; por eso no va en el .env compartido.)
+Environment=DETALLE_FACTURAS_URL=http://127.0.0.1:3002
+# Tiempo límite de esa llamada (ms).
+Environment=DETALLE_TIMEOUT_MS=2000
 # DATABASE_URL, REDIS_URL, CORS_ORIGIN y CACHE_TTL_SEGUNDOS: el MISMO .env que usa Docker.
 EnvironmentFile=@BACKEND@/.env
 # El mismo comando que el CMD del Dockerfile.

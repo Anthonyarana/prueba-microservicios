@@ -2,7 +2,9 @@
 
 Frontend React en el host (Windows) + 3 máquinas virtuales Ubuntu Server (backend, Redis, PostgreSQL).
 Dos microservicios NestJS hacen `SELECT` de Northwind con caché en Redis: `facturas-service` (`orders`) y
-`detalle-facturas-service` (`order_details`). No se llaman entre sí: el frontend junta sus datos.
+`detalle-facturas-service` (`order_details`). Se comunican entre sí: `facturas-service` llama por HTTP a
+`detalle-facturas-service` dentro de la VM 1 para armar la factura completa (nunca al revés, con límite de 2 s, y si
+el detalle falla responde igual con la cabecera).
 Se desarrolla con Spec Kit y Claude Code siguiendo **`PLAN.md`** paso a paso.
 
 ## Una carpeta por máquina

@@ -124,6 +124,8 @@ interface SaludBase {
 /** GET /api/facturas/salud: PostgreSQL incluye el número de facturas (demuestra que se puede leer orders). */
 export interface SaludFacturas extends SaludBase {
   postgres: EstadoConexion & { facturas: number | null }
+  /** Si facturas-service puede comunicarse con detalle-facturas-service (visto desde facturas-service). */
+  detalle: EstadoConexion
 }
 
 /** GET /api/detalle-facturas/salud: PostgreSQL incluye el número de líneas (lee order_details). */

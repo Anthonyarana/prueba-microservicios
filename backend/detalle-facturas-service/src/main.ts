@@ -1,4 +1,6 @@
 // Punto de entrada de detalle-facturas-service: crea la aplicación NestJS, la configura y la pone a escuchar.
+// Lo llama facturas-service (para armar la factura completa) y, por el gateway, el navegador (solo /salud).
+// Este servicio no llama a nadie: la dependencia es en un solo sentido (principio X).
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
