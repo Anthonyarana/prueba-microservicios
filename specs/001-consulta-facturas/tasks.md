@@ -292,6 +292,23 @@ de `PLAN.md`) o por `backend/` (Paso 5). Ver "Correspondencia con PLAN.md" al fi
 
 ---
 
+## Fase 9: Enmienda — separación en dos microservicios (constitución 2.0.0)
+
+**Propósito**: dejar en `facturas-service` solo `orders` (listado y cabecera) y pasar las líneas a
+`detalle-facturas-service` (tareas en [`specs/002-detalle-facturas/tasks.md`](../002-detalle-facturas/tasks.md)).
+Reemplaza en parte a T029–T032: `obtenerLineas`, `FacturaDetalleDto` y la clave `fact:item:{id}` salen de este servicio.
+
+- [X] T050 [US2] En `backend/facturas-service/src/facturas/`: sustituir `factura-detalle.dto.ts` por `dto/factura-cabecera.dto.ts` (`CabeceraFacturaDto`), quitar `obtenerLineas` y `SQL_LINEAS` del repositorio y dejar `SQL_CABECERA`.
+- [X] T051 [US2] En `facturas.service.ts`, `obtener(id)` devuelve solo la cabecera con la clave `fact:cab:{id}`; 404 "Factura no encontrada" si no existe, sin cachearlo.
+- [X] T052 [P] [US2] Actualizar `backend/facturas-service/test/facturas.e2e-spec.ts`: `/10248` devuelve la cabecera sin `lineas`; `/99999` → 404 sin `set`; con Redis caído, listado y cabecera responden 200 desde `postgres`.
+- [X] T053 Migrar las pruebas de Jest a Vitest (`vitest.config.ts`, `vitest.config.e2e.ts`) y añadir `test/configuracion.spec.ts` (variable que falta, TTL inválido, `hostDeUrl` sin credenciales).
+- [X] T054 [US2] Frontend: `src/api/cliente.ts` con una URL base por servicio (`VITE_API_FACTURAS_URL`, `VITE_API_DETALLE_URL`); `src/api/facturas.ts` con `obtenerCabecera`; `DetalleFactura.tsx` pide cabecera y líneas a la vez, con una insignia y un error independientes para cada una.
+- [X] T055 [US5] `EstadoMaquinas.tsx` consulta las dos rutas de salud cada 5 s y muestra cada servicio por separado.
+- [X] T056 Fase VMs: `backend/nginx.conf` y `backend/docker-compose.yml` con las rutas `/api/facturas` y `/api/detalle-facturas`; modo sin Docker en `backend/sin-docker/`.
+- [X] T057 Puertas: `npm run build` y `npm test` en los dos servicios, y `npm run build` en `frontend/`.
+
+---
+
 ## Dependencias y orden de ejecución
 
 ### Entre fases
