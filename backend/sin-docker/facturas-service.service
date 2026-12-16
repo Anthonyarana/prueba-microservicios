@@ -1,0 +1,31 @@
+# Servicio systemd de facturas-service en MODO SIN DOCKER (rama vm1-sin-docker).
+# Es una PLANTILLA: instalar.sh cambia @USUARIO@, @BACKEND@ y @NODE@ por los valores reales y la copia
+# a /etc/systemd/system/facturas-service.service.
+# Hace lo mismo que el bloque "facturas-service" de docker-compose.yml, pero sin contenedor.
+[Unit]
+Description=facturas-service: microservicio 1 del laboratorio (orders), sin Docker
+# Arranca cuando la red ya está lista (necesita llegar a Redis en la VM 2 y a PostgreSQL en la VM 3).
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+# Corre con tu usuario normal, no como root (en Docker, el Dockerfile usa el usuario "node").
+User=@USUARIO@
+# Carpeta del servicio: aquí están dist/ (código compilado) y node_modules/.
+WorkingDirectory=@BACKEND@/facturas-service
+# Variables fijas de este servicio (en Docker están en el bloque "environment" del compose).
+Environment=NODE_ENV=production
+Environment=PORT=3001
+# Aparece en /salud y en la franja del frontend: "Entorno: VM1-sin-docker".
+Environment=NOMBRE_ENTORNO=VM1-sin-docker
+# DATABASE_URL, REDIS_URL, CORS_ORIGIN y CACHE_TTL_SEGUNDOS: el MISMO .env que usa Docker.
+EnvironmentFile=@BACKEND@/.env
+# El mismo comando que el CMD del Dockerfile.
+ExecStart=@NODE@ dist/main.js
+# Si el proceso termina, systemd lo vuelve a levantar a los 3 s (en Docker: restart: unless-stopped).
+Restart=always
+RestartSec=3
+
+[Install]
+# "enable" hace que arranque solo al encender la VM.
+WantedBy=multi-user.target

@@ -44,7 +44,7 @@ repositorio. Corresponden a los Pasos 2 a 6 de `PLAN.md`.
 |---|---|---|
 | C1 | `Invoke-WebRequest http://localhost:3001/api/facturas` | 200, 20 facturas, `total` 830, `X-Origen-Dato: postgres` |
 | C2 | La misma petición otra vez antes de 60 s | `X-Origen-Dato: redis` y `X-Tiempo-Ms` menor |
-| C3 | `/api/facturas/10248` | 3 líneas, `totalLineas` 440 |
+| C3 | `/api/facturas/10248` | Solo la cabecera: `cliente` "Vins et alcools Chevalier", `flete` 32.38, sin `lineas` (las líneas: quickstart de 002) |
 | C4 | `/api/facturas/99999` | 404 "Factura no encontrada" |
 | C5 | `/api/facturas?tamano=0` y `/api/facturas/abc` | 400 |
 | C6 | `/api/facturas?buscar=10248` | `total` 1 |
@@ -60,15 +60,18 @@ $r = Invoke-WebRequest http://localhost:3001/api/facturas; $r.Headers['X-Origen-
 
 ## D. Frontend contra el servicio (Paso 6)
 
-`frontend/.env.local`: `VITE_USAR_DATOS_PRUEBA=false` y `VITE_API_URL=http://localhost:3001/api`. Reiniciar
+Requiere los **dos** microservicios encendidos (`facturas-service` en 3001 y `detalle-facturas-service` en 3002,
+ver el quickstart de 002). `frontend/.env.local` (copiado de `.env.example`):
+`VITE_API_FACTURAS_URL=http://localhost:3001/api` y `VITE_API_DETALLE_URL=http://localhost:3002/api`. Reiniciar
 `npm run dev`.
 
 | Verificar | Resultado esperado |
 |---|---|
-| Franja | API, Redis y PostgreSQL en verde, entorno "host" |
+| Franja | Los dos servicios, Redis y PostgreSQL en verde, entorno "host" |
 | Tabla | 20 facturas, total 830, insignia "PostgreSQL" |
 | "Recargar" de la tabla | Insignia "Redis", menos ms |
-| Buscar "10248" + Enter | 1 resultado. Al abrirla: 3 líneas, 440.00 |
-| Abrir la 10248 dos veces o usar "Recargar" del panel | PostgreSQL → Redis |
+| Buscar "10248" + Enter | 1 resultado. Al abrirla: cabecera y 3 líneas, total 440.00, con dos insignias ("Cabecera" y "Líneas") |
+| Abrir la 10248 dos veces o usar "Recargar" del panel | Las dos insignias pasan de PostgreSQL a Redis |
+| Detener solo `detalle-facturas-service` | El panel sigue mostrando la cabecera y un error solo en las líneas |
 | Detener Redis | La franja pasa a rojo en Redis en menos de 10 s; la tabla sigue cargando |
 | Consola del navegador | Sin nombres de clientes |

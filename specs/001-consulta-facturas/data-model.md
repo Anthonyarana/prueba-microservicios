@@ -4,6 +4,10 @@ Solo lectura. Las tablas de origen son de Northwind ([pthom/northwind_psql](http
 se modifican. Los DTO del backend (`backend/facturas-service/src/facturas/dto/`) y los tipos del frontend
 (`frontend/src/tipos/facturas.ts`) tienen **exactamente** estos campos.
 
+> Enmienda 2026-12-15: `facturas-service` devuelve el listado y la **cabecera**. Las líneas (`LineaFactura`,
+> `totalLineas`) pertenecen a `detalle-facturas-service`: ver
+> [`specs/002-detalle-facturas/data-model.md`](../002-detalle-facturas/data-model.md).
+
 ## Tablas de origen (columnas usadas)
 
 | Tabla | Columna | Tipo PostgreSQL | Uso |
@@ -45,21 +49,27 @@ Relaciones: `orders 1—N order_details`, `orders N—1 customers`, `order_detai
 | `pagina` | number | la pedida (≥ 1) |
 | `tamano` | number | el pedido (1 a 100, 20 por defecto) |
 
-### FacturaDetalle (respuesta del detalle)
+### CabeceraFactura (respuesta de la cabecera)
 
-| Campo | Tipo | Regla |
-|---|---|---|
-| `factura` | CabeceraFactura | |
-| `lineas` | LineaFactura[] | ordenadas por `productId` |
-| `totalLineas` | number | suma de los `subtotal`, 2 decimales |
+Respuesta de `GET /api/facturas/:id` (`CabeceraFacturaDto` en `dto/factura-cabecera.dto.ts`).
 
-**CabeceraFactura**: `orderId` (number), `fecha` (string), `fechaRequerida` (string), `fechaEnvio` (string | null),
-`clienteId` (string), `cliente` (string), `enviarA` (string, `ship_name`), `ciudad` (string), `pais` (string),
-`flete` (number).
+| Campo | Tipo | Origen | Regla |
+|---|---|---|---|
+| `orderId` | number | `orders.order_id` | entero positivo |
+| `fecha` | string `YYYY-MM-DD` | `orders.order_date` | |
+| `fechaRequerida` | string `YYYY-MM-DD` | `orders.required_date` | |
+| `fechaEnvio` | string \| null | `orders.shipped_date` | `null` si aún no se envió |
+| `clienteId` | string | `orders.customer_id` | recortado (bpchar) |
+| `cliente` | string | `customers.company_name` | no se escribe en logs |
+| `enviarA` | string | `orders.ship_name` | no se escribe en logs |
+| `ciudad` | string | `orders.ship_city` | |
+| `pais` | string | `orders.ship_country` | |
+| `flete` | number | `orders.freight` | 2 decimales |
 
-**LineaFactura**: `productId` (number), `producto` (string), `precioUnitario` (number, 2 decimales),
-`cantidad` (number, entero), `descuento` (number, fracción de 0 a 1; el frontend lo muestra × 100 como %),
-`subtotal` (number, `ROUND(precio*cantidad*(1-descuento),2)`).
+El panel de detalle del frontend junta esta cabecera con `LineasDeFactura` de `detalle-facturas-service`.
+
+*Antes de la separación existía `FacturaDetalle = { factura, lineas, totalLineas }`; ya no la devuelve este
+servicio.*
 
 ### RespuestaSalud
 
@@ -80,7 +90,7 @@ Relaciones: `orders 1—N order_details`, `orders N—1 customers`, `order_detai
 | `X-Tiempo-Ms` | entero ≥ 0 | listado y detalle |
 | `Cache-Control` | `no-store` | listado, detalle y salud |
 
-En el frontend, el cliente HTTP las convierte en `{ datos, origen: 'redis' | 'postgres' | 'prueba', ms }`.
+En el frontend, el cliente HTTP las convierte en `{ datos, origen: 'redis' | 'postgres', ms }` (el origen `'prueba'` se retiró con el modo de datos de prueba).
 
 ## Validación de entrada (ListarFacturasQueryDto)
 
@@ -96,6 +106,8 @@ En el frontend, el cliente HTTP las convierte en `{ datos, origen: 'redis' | 'po
 | Clave | Valor (JSON) | TTL | Se guarda cuando |
 |---|---|---|---|
 | `fact:lista:p{pagina}:t{tamano}:q{buscar normalizado}` | ListaFacturas | `CACHE_TTL_SEGUNDOS` (60) | `datos` no está vacío |
-| `fact:item:{id}` | FacturaDetalle | `CACHE_TTL_SEGUNDOS` (60) | la factura existe |
+| `fact:cab:{id}` | CabeceraFactura | `CACHE_TTL_SEGUNDOS` (60) | la factura existe |
+
+Las líneas se guardan aparte, con la clave `detfact:item:{id}` de `detalle-facturas-service`.
 
 No hay más estados: los datos son inmutables durante la demostración y la caché solo expira por TTL.

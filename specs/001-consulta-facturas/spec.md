@@ -28,6 +28,19 @@ una entrega posterior sin cambiar código."
   la tabla y otro en el panel de detalle; cada apertura o recarga hace una petición real al servicio, sin memoria
   en el navegador.
 
+## Enmiendas
+
+### 2026-12-15: separación en dos microservicios (constitución 2.0.0)
+
+El enunciado pide **dos microservicios** que no se llamen entre sí. Por eso el detalle de la factura se reparte:
+
+- `facturas-service` (esta funcionalidad) da el **listado** y la **cabecera** de la factura (`orders`).
+- `detalle-facturas-service` da las **líneas** y el total de líneas (`order_details`). Se especifica en
+  [`specs/002-detalle-facturas/`](../002-detalle-facturas/spec.md).
+
+La interfaz pide la cabecera y las líneas a la vez y las junta en el panel lateral, con una insignia de origen
+para cada una. La Historia 2, FR-006 y FR-009 se leen con esta división. Las demás historias no cambian.
+
 ## Escenarios de usuario y pruebas *(obligatorio)*
 
 ### Historia de usuario 1 - Ver el listado de facturas (Prioridad: P1)
@@ -176,13 +189,15 @@ caché pasa a rojo mientras la tabla sigue cargando. Al encenderla vuelve a verd
 - **FR-006**: Al elegir una factura (clic en su fila, que queda resaltada), el sistema DEBE mostrar en un panel
   lateral a la derecha de la tabla, sin ocultarla, su cabecera (número, fecha, fecha requerida, fecha de
   envío, cliente, nombre de envío, ciudad, país, flete) y sus líneas (producto, precio unitario, cantidad,
-  descuento en %, subtotal), además del total de las líneas.
+  descuento en %, subtotal), además del total de las líneas. *(Enmienda 2026-12-15: la cabecera la da
+  `facturas-service` y las líneas `detalle-facturas-service`; ver 002.)*
 - **FR-007**: Si la factura pedida no existe, el sistema DEBE responder "no encontrada" (404) y la interfaz DEBE
   mostrar un mensaje en español.
 - **FR-008**: El sistema DEBE validar los parámetros (página ≥ 1, tamaño entre 1 y 100, número de factura entero
   positivo) y rechazar los inválidos (400) con un mensaje en español.
 - **FR-009**: Cada respuesta de datos DEBE indicar su origen (caché o base de datos) y el tiempo empleado en
-  milisegundos, y la interfaz DEBE mostrarlos en una insignia sobre el listado y sobre el detalle.
+  milisegundos, y la interfaz DEBE mostrarlos en una insignia sobre el listado y sobre el detalle (en el
+  detalle, una insignia para la cabecera y otra para las líneas, porque vienen de servicios distintos).
 - **FR-010**: Las consultas repetidas dentro de 60 segundos (valor configurable) DEBEN servirse desde la caché; al
   expirar, DEBEN volver a consultarse en la base de datos.
 - **FR-011**: Si la caché falla, el sistema DEBE seguir respondiendo desde la base de datos, sin error para el

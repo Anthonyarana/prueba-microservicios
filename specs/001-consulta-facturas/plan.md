@@ -16,24 +16,29 @@ lectura): SQL explícito con `pg` sobre el usuario `nw_lector` y caché cache-as
 todo corre en el host: el frontend con `npm run dev`, el servicio con `npm run start:dev`, y Redis y PostgreSQL en
 Docker Desktop (`docker-host/`). Decisiones técnicas en [research.md](research.md).
 
+> **Enmienda 2026-12-15 (constitución 2.0.0)**: las líneas del detalle (`order_details`) pasaron a
+> `detalle-facturas-service` ([plan de 002](../002-detalle-facturas/plan.md)). Este servicio devuelve el listado y
+> la cabecera (`GET /api/facturas/:id`, clave `fact:cab:{id}`). El frontend usa `VITE_API_FACTURAS_URL` y
+> `VITE_API_DETALLE_URL`. Las pruebas del backend se migraron de Jest a Vitest y el proyecto usa NestJS 12.
+
 ## Contexto técnico
 
 **Lenguaje/versión**: TypeScript estricto sobre Node.js 24 LTS (instalado: v24.12.0)
 
 **Dependencias principales**:
-- Backend: NestJS 11, `pg`, `ioredis`, `class-validator`, `class-transformer`.
+- Backend: NestJS 12 (al planificar: 11), `pg`, `ioredis`, `class-validator`, `class-transformer`.
 - Frontend: React 19 + Vite (`react-ts`), `@tanstack/react-query` v5, Tailwind CSS v4 (`@tailwindcss/vite`).
 
 **Almacenamiento**: PostgreSQL 17 con Northwind (solo lectura, `nw_lector`) y Redis 7 como caché (TTL 60 s). Ambos
 en Docker Desktop, publicados en `127.0.0.1`.
 
 **Pruebas**:
-- Backend: Jest + `supertest`, que vienen con Nest. Unitarias y e2e con Redis y PostgreSQL simulados.
+- Backend: Vitest + `supertest` (al planificar: Jest). Unitarias y e2e con Redis y PostgreSQL simulados.
 - Frontend: `npm run build` y los escenarios de [quickstart.md](quickstart.md).
 
 **Plataforma**: host Windows 11 con PowerShell y un navegador de escritorio.
 
-**Tipo de proyecto**: aplicación web (frontend + 1 microservicio).
+**Tipo de proyecto**: aplicación web (frontend + 2 microservicios; este plan cubre `facturas-service`).
 
 **Objetivos de rendimiento**: primera carga del listado en menos de 2 s con la caché vacía (SC-001). Un acierto de
 caché es más rápido que un fallo (SC-003).
