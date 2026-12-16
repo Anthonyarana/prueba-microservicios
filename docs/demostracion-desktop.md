@@ -85,9 +85,9 @@ Explica: `dhcp4: false` + `addresses` = IP fija; `renderer: NetworkManager` porq
 **Qué se demuestra:** el navegador solo habla con la API de la VM 1 (nunca con Redis ni con PostgreSQL).
 
 En la página:
-- **Franja "Estado de las máquinas"**, 6 tarjetas en verde y "Entorno: VM1" (se actualiza cada 5 s): Host
+- **Franja "Estado de las máquinas"**, 5 tarjetas en verde y "Entorno: VM1" (se actualiza cada 5 s): Host
   `localhost:5173`, **Facturas** `192.168.56.10`, **Detalle** `192.168.56.10` (los 2 microservicios de la VM 1),
-  **Facturas → Detalle** `detalle-facturas-service:3002 · llamada interna · N ms` (si facturas llega al detalle),
+  con una línea más en Facturas, `● → Detalle (interna) · N ms`: la comunicación facturas → detalle sin Nginx,
   Redis `192.168.56.11:6379` y PostgreSQL `192.168.56.12:5432 · 830 facturas · 2.155 líneas`.
 - **Insignia** junto a "Recargar": `PostgreSQL · ~150 ms` la primera vez, `Redis · ~12 ms` al recargar.
 - **Detalle de una factura**: **tres insignias**: "Cabecera" y "Líneas" (cada una dice de dónde vino su dato:
@@ -111,7 +111,7 @@ Herramientas del navegador (F12 → pestaña **Red / Network**) → pulsa **Reca
 | `frontend/src/api/facturas.ts` y `api/detalle-facturas.ts` | todo | `facturas.ts`: listado, factura completa y salud; `detalle-facturas.ts`: solo la salud del detalle |
 | `frontend/src/componentes/DetalleFactura.tsx` | 56 | **Una** consulta por factura (`obtenerFactura`): las líneas las trae `facturas-service` |
 | `frontend/src/componentes/DetalleFactura.tsx` | 123–127 | Las 3 insignias; si no hay líneas, "Líneas · no disponibles" y el aviso (`AvisoLineas.tsx`) |
-| `frontend/src/componentes/EstadoMaquinas.tsx` | 61–62 y 107–128 | Consulta los 2 `/salud` cada 5 s y arma las 6 tarjetas ("Facturas → Detalle" sale de la salud de facturas) |
+| `frontend/src/componentes/EstadoMaquinas.tsx` | 61–62 y 118–129 | Consulta los 2 `/salud` cada 5 s y arma las 5 tarjetas; la línea "→ Detalle (interna)" de Facturas sale de su salud |
 
 ---
 
@@ -231,7 +231,7 @@ docker compose exec -T facturas-service printenv DETALLE_FACTURAS_URL DETALLE_TI
 | `backend/facturas-service/src/detalle-cliente/detalle-cliente.service.ts` | 85 | El `fetch` con `AbortSignal.timeout`: la única llamada al otro servicio |
 | `backend/facturas-service/src/detalle-cliente/detalle-cliente.service.ts` | 113–118 | Tiempo agotado → `tiempo-agotado`; sin conexión → `inaccesible` (nunca lanza error) |
 | `backend/facturas-service/src/facturas/facturas.controller.ts` | 56–57 | Cabeceras `X-Origen-Lineas` y `X-Tiempo-Llamada-Ms` |
-| `backend/facturas-service/src/salud/salud.controller.ts` | 68 | La salud de facturas pregunta también por el detalle (tarjeta "Facturas → Detalle") |
+| `backend/facturas-service/src/salud/salud.controller.ts` | 68 | La salud de facturas pregunta también por el detalle (línea "→ Detalle (interna)" de la tarjeta Facturas) |
 
 En el código del detalle no hay ningún `fetch` ni ninguna referencia al puerto 3001: la dependencia es en un
 solo sentido.
@@ -350,7 +350,7 @@ Con todas las ventanas a la vista: **Terminal 2 de la VM 1** con `docker compose
 
 | # | Acción en el frontend | Navegador | VM 1 (gateway) | VM 2 (Redis) | VM 3 (PostgreSQL) |
 |---|---|---|---|---|---|
-| 1 | Abrir la página | Franja con 6 verdes | `GET /api/facturas/salud` y `/api/detalle-facturas/salud` cada 5 s | `PING` (de los 2) | conexiones de `.10` (count) |
+| 1 | Abrir la página | Franja con 5 verdes y "→ Detalle (interna)" | `GET /api/facturas/salud` y `/api/detalle-facturas/salud` cada 5 s | `PING` (de los 2) | conexiones de `.10` (count) |
 | 2 | Primera carga de la tabla | `PostgreSQL · ~150 ms` | `GET /api/facturas?pagina=1…` | `GET` (nada) → `SET … EX 60` | conexiones de `.10` |
 | 3 | Pulsar **Recargar** | `Redis · ~12 ms` | otra línea `GET` | solo `GET` | **nada** nuevo |
 | 4 | Abrir la factura 10248 | Cabecera y Líneas: `PostgreSQL` + "Llamada interna" | **una** línea `GET /api/facturas/10248` | `SET fact:cab:10248` y después `SET detfact:item:10248` | conexiones de `.10` |
@@ -398,7 +398,7 @@ sudo systemctl start redis-server       # en la VM 2 → la tarjeta vuelve a ver
 ```bash
 cd ~/lab/backend && docker compose stop detalle-facturas-service
 ```
-En ≤ 5 s las tarjetas **Detalle** y **Facturas → Detalle** se ponen rojas. La tabla sigue funcionando y, al
+En ≤ 5 s la tarjeta **Detalle** y la línea "→ Detalle (interna)" de Facturas se ponen rojas. La tabla sigue funcionando y, al
 abrir una factura, se ve la cabecera con la insignia "Líneas · no disponibles" y un aviso ámbar:
 "El servicio de detalle no responde (apagado o inaccesible)", con "Reintentar". En
 `docker compose logs facturas-service`: `GET /api/detalle-facturas/N → inaccesible en N ms`.
@@ -420,7 +420,7 @@ docker compose unpause detalle-facturas-service
 ```bash
 docker compose stop facturas-service
 ```
-Las tarjetas Facturas y Facturas → Detalle se ponen rojas y no se puede abrir la factura, pero
+La tarjeta Facturas se pone roja (sin la línea de comunicación) y no se puede abrir la factura, pero
 `curl.exe http://192.168.56.10/api/detalle-facturas/11077` (en Windows) sigue respondiendo 200 con sus líneas: el
 detalle no depende de facturas. `docker compose start facturas-service` lo deja todo en verde.
 
@@ -462,7 +462,7 @@ sudo systemctl start postgresql         # en la VM 3 → todo vuelve a la normal
 | Frontend | `frontend/src/api/facturas.ts` · `api/detalle-facturas.ts` | Las llamadas a cada microservicio |
 | Frontend | `frontend/src/componentes/TablaFacturas.tsx` | Tabla, búsqueda, paginación, insignia de origen |
 | Frontend | `frontend/src/componentes/DetalleFactura.tsx` | Pide la factura completa (una petición) y muestra 3 insignias; `AvisoLineas.tsx` si faltan las líneas |
-| Frontend | `frontend/src/componentes/EstadoMaquinas.tsx` | Franja de 6 tarjetas (los 2 microservicios y la comunicación entre ellos) |
+| Frontend | `frontend/src/componentes/EstadoMaquinas.tsx` | Franja de 5 tarjetas (los 2 microservicios por separado; la comunicación, dentro de Facturas) |
 | VM 1 | `backend/docker-compose.yml` | Los 3 contenedores y sus variables |
 | VM 1 | `backend/nginx.conf` | Gateway: `/api/facturas` → microservicio 1, `/api/detalle-facturas` → microservicio 2 |
 | VM 1 | `backend/facturas-service/src/main.ts` | Arranque, prefijo, CORS, validación |

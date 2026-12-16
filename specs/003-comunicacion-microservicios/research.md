@@ -115,7 +115,7 @@ y no cambian. Esta funcionalidad **sustituye** la decisión 2 de `002/research.m
 - **Decisión**: `/api/facturas/salud` añade `detalle: { ok, ms, host }`, comprobando
   `${DETALLE_FACTURAS_URL}/api/detalle-facturas/salud` con el mismo límite de 1,5 s que Redis y PostgreSQL. La
   salud sigue respondiendo 200 aunque el detalle esté caído.
-- **Razón**: FR-011 y FR-013. La franja muestra una tarjeta "Facturas → Detalle" con lo que ve `facturas-service`,
+- **Razón**: FR-011 y FR-013. La franja muestra, dentro de la tarjeta Facturas, una línea "→ Detalle (interna)" con lo que ve `facturas-service`,
   distinta de la tarjeta del propio detalle (que el navegador consulta por Nginx). Así se distingue "el detalle está
   caído" de "facturas no llega al detalle".
 - **Alternativas descartadas**: una ruta de salud nueva solo para la comunicación (más rutas que mostrar).
@@ -155,7 +155,8 @@ y no cambian. Esta funcionalidad **sustituye** la decisión 2 de `002/research.m
   `useQuery`; las insignias salen del cuerpo (Cabecera, Líneas o "Líneas · no disponibles", y "Llamada interna ·
   N ms"); el bloque de líneas muestra el aviso con el motivo en español y "Reintentar" (vuelve a pedir la factura
   completa). Se borra `obtenerLineas` de `api/detalle-facturas.ts` (queda solo `saludDetalle`). `EstadoMaquinas.tsx`
-  añade la tarjeta "Facturas → Detalle".
+  añade a la tarjeta Facturas la línea "→ Detalle (interna) · N ms" (al principio fue una sexta tarjeta; se fundió
+  en Facturas para conservar las 5 tarjetas).
 - **Razón**: FR-012 y FR-013, y principio IV (el frontend no junta datos de los dos servicios).
 - **Alternativas descartadas**: mantener las dos peticiones y además la llamada interna (el navegador seguiría
   juntando datos y la llamada interna no aportaría nada visible).

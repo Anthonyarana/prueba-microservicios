@@ -104,7 +104,7 @@ Frontend: `npm run build` y los escenarios de `quickstart.md`.
 - [X] T025 [US4] En `backend/facturas-service/src/salud/salud.controller.ts`: añadir `detalle: { ok, ms, host }` a `RespuestaSalud`, comprobado con `medir(() => this.detalleCliente.salud())` en el mismo `Promise.all` (límite 1,5 s). La respuesta sigue siendo 200 aunque el detalle esté caído.
 - [X] T026 [US4] Casos e2e en `backend/facturas-service/test/facturas.e2e-spec.ts` (bloque salud): con el servidor falso → `detalle.ok: true`, `ms` numérico, `host` sin credenciales; con el servidor cerrado → `detalle.ok: false`, `ms: null` y el resto de la salud igual.
 - [X] T027 [P] [US4] En `frontend/src/tipos/facturas.ts`: `SaludFacturas` añade `detalle: EstadoConexion`.
-- [X] T028 [US4] En `frontend/src/componentes/EstadoMaquinas.tsx`: tarjeta nueva "Facturas → Detalle" (rol "VM 1", dirección `sf.detalle.host`, detalle `N ms` o `sin respuesta`, verde/rojo según `sf.detalle.ok`, gris si `facturas-service` no responde); ajustar la rejilla de 5 a 6 tarjetas (`lg:grid-cols-6` o dos filas) y el comentario "Las 5 tarjetas".
+- [X] T028 [US4] En `frontend/src/componentes/EstadoMaquinas.tsx`: tarjeta nueva "Facturas → Detalle" (rol "VM 1", dirección `sf.detalle.host`, detalle `N ms` o `sin respuesta`, verde/rojo según `sf.detalle.ok`, gris si `facturas-service` no responde); ajustar la rejilla de 5 a 6 tarjetas (`lg:grid-cols-6` o dos filas) y el comentario "Las 5 tarjetas". **Cambio posterior (a pedido del usuario)**: la tarjeta se fundió en Facturas como una línea "→ Detalle (interna) · N ms" con su propio punto; la franja vuelve a tener 5 tarjetas.
 
 **Punto de control**: quickstart B8 y B11.
 

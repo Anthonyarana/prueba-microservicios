@@ -54,7 +54,7 @@ frontend/src/
   componentes/TablaFacturas.tsx
   componentes/DetalleFactura.tsx      ← panel lateral fijo (escritorio) u hoja a pantalla completa (móvil)
   componentes/InsigniaOrigen.tsx      ← "Redis" / "PostgreSQL" + ms (con etiqueta opcional: "Cabecera", "Líneas")
-  componentes/EstadoMaquinas.tsx      ← franja: Host, Facturas, Detalle, Facturas → Detalle (VM 1), Redis, PostgreSQL
+  componentes/EstadoMaquinas.tsx      ← franja: Host, Facturas (+ comunicación con detalle), Detalle (VM 1), Redis, PostgreSQL
   componentes/EstadoError.tsx         ← error de un bloque con botón "Reintentar"
   componentes/AvisoLineas.tsx         ← líneas no disponibles (detalle caído, colgado o con error) + "Reintentar"
   componentes/BotonRecargar.tsx       ← el único "Recargar" de cada bloque ("Recargando…" sin mover nada)
@@ -63,9 +63,10 @@ frontend/src/
 
 ## Pantalla (una sola página)
 
-1. **Franja de estado** arriba, 6 tarjetas en verde o rojo: Host, Facturas y Detalle (los 2 microservicios de la
-   VM 1), Facturas → Detalle (la comunicación, según `detalle` en la salud de facturas), Redis (VM 2) y
-   PostgreSQL (VM 3), a partir de `GET /api/facturas/salud` y `GET /api/detalle-facturas/salud`. Cada 5 s.
+1. **Franja de estado** arriba, 5 tarjetas en verde o rojo: Host, Facturas y Detalle (los 2 microservicios de la
+   VM 1), Redis (VM 2) y PostgreSQL (VM 3). La tarjeta Facturas lleva una línea más con su propio punto,
+   "→ Detalle (interna) · N ms", con la comunicación facturas → detalle (campo `detalle` de su salud).
+   Todo sale de `GET /api/facturas/salud` y `GET /api/detalle-facturas/salud`, cada 5 s.
 2. **Tabla de facturas**: N.º de orden, fecha, cliente, país de envío, flete y total. Paginación (20 por página),
    búsqueda por cliente o número de orden, botón "Recargar". Sobre la tabla, la insignia de origen y el tiempo.
 3. **Detalle**: al hacer clic en una fila se pide la factura completa (`GET /api/facturas/:id`): cabecera y

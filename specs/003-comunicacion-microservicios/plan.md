@@ -116,7 +116,7 @@ frontend/src/
 ├── api/detalle-facturas.ts               # queda solo saludDetalle()
 └── componentes/
     ├── DetalleFactura.tsx                # 1 useQuery; insignias Cabecera, Líneas, Llamada interna; aviso + Reintentar
-    └── EstadoMaquinas.tsx                # tarjeta "Facturas → Detalle"
+    └── EstadoMaquinas.tsx                # línea "→ Detalle (interna)" en la tarjeta Facturas
 
 backend/
 ├── docker-compose.yml                    # facturas-service: DETALLE_FACTURAS_URL=http://detalle-facturas-service:3002, depends_on

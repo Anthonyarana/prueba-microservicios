@@ -38,7 +38,7 @@ de la factura completa en `facturas.e2e`.
 | B8 | `curl.exe http://localhost:3001/api/facturas/salud` con el detalle parado y encendido | `detalle.ok` false / true; el resto igual |
 | B9 | Abrir la factura 10248 en el navegador (`npm run dev` en `frontend/`) | Una sola petición en la pestaña Red; insignias Cabecera, Líneas y Llamada interna |
 | B10 | Con el detalle parado, abrir la factura | Cabecera visible; aviso "El servicio de detalle no responde…" con "Reintentar"; al encender el detalle y pulsar Reintentar, aparecen las líneas |
-| B11 | Franja de estado con el detalle parado | Tarjetas "Detalle" y "Facturas → Detalle" en rojo; "Facturas" en verde |
+| B11 | Franja de estado con el detalle parado | Tarjeta "Detalle" en rojo; "Facturas" en verde con su línea "→ Detalle (interna) · sin respuesta" en rojo |
 | B12 | Parar `facturas-service` y pedir `curl.exe http://localhost:3002/api/detalle-facturas/10248` | El detalle responde normal (no depende de facturas) |
 
 ## C. En la VM 1 (modo sin Docker)
