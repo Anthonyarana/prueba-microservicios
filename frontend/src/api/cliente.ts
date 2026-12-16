@@ -1,7 +1,8 @@
 // Único cliente HTTP del frontend. Toda llamada a la API pasa por aquí.
 // - Hay 2 microservicios y cada uno tiene su URL base, leída de una variable (nunca se escriben IPs ni puertos):
-//     VITE_API_FACTURAS_URL → facturas-service (listado y cabecera)
-//     VITE_API_DETALLE_URL  → detalle-facturas-service (líneas de la factura)
+//     VITE_API_FACTURAS_URL → facturas-service (listado y factura completa)
+//     VITE_API_DETALLE_URL  → detalle-facturas-service (solo su salud, para la franja de estado;
+//                             las líneas se las pide facturas-service)
 //   En la fase VMs las dos apuntan al mismo gateway (http://192.168.56.10/api): Nginx reparte por la ruta.
 // - Devuelve { datos, origen, ms } a partir de las cabeceras X-Origen-Dato y X-Tiempo-Ms.
 // - Convierte los errores HTTP en mensajes en español.

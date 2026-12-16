@@ -16,6 +16,10 @@ export interface Configuracion {
   cacheTtlSegundos: number;
   /** Nombre del entorno que se muestra en /salud: "host" o "VM1" (NOMBRE_ENTORNO). */
   nombreEntorno: string;
+  /** URL base de detalle-facturas-service, sin /api ni barra final (DETALLE_FACTURAS_URL). */
+  detalleUrl: string;
+  /** Tiempo límite de la llamada a detalle-facturas-service, en ms (DETALLE_TIMEOUT_MS, 2000 por defecto). */
+  detalleTimeoutMs: number;
 }
 
 /** Token de inyección de la configuración validada. */
@@ -29,7 +33,11 @@ const REQUERIDAS = [
   'CORS_ORIGIN',
   'CACHE_TTL_SEGUNDOS',
   'NOMBRE_ENTORNO',
+  'DETALLE_FACTURAS_URL',
 ] as const;
+
+/** Tiempo límite de la llamada al detalle si no se indica DETALLE_TIMEOUT_MS (principio X: 2 s). */
+const DETALLE_TIMEOUT_POR_DEFECTO = 2000;
 
 /** En el host se usa un archivo .env; en Docker (fase VMs) las variables llegan desde el compose. */
 export function cargarArchivoEnv(ruta = '.env'): void {
@@ -46,6 +54,21 @@ function enteroPositivo(nombre: string, valor: string): number {
   return numero;
 }
 
+/** Comprueba que sea una URL http:// o https:// y le quita la barra final ("http://x:3002/" → "http://x:3002"). */
+function urlHttp(nombre: string, valor: string): string {
+  const texto = valor.trim();
+  let protocolo = '';
+  try {
+    protocolo = new URL(texto).protocol;
+  } catch {
+    // Texto que no es una URL: cae en el error de abajo.
+  }
+  if (protocolo !== 'http:' && protocolo !== 'https:') {
+    throw new Error(`La variable de entorno ${nombre} debe ser una URL http:// o https://`);
+  }
+  return texto.replace(/\/+$/, '');
+}
+
 /** Valida las variables. Si falta una, el servicio no arranca y dice cuál falta. */
 export function cargarConfiguracion(entorno: NodeJS.ProcessEnv = process.env): Configuracion {
   // 1) Todas las requeridas deben existir y no estar vacías.
@@ -60,6 +83,12 @@ export function cargarConfiguracion(entorno: NodeJS.ProcessEnv = process.env): C
     corsOrigin: entorno.CORS_ORIGIN!.trim(),
     cacheTtlSegundos: enteroPositivo('CACHE_TTL_SEGUNDOS', entorno.CACHE_TTL_SEGUNDOS!),
     nombreEntorno: entorno.NOMBRE_ENTORNO!.trim(),
+    // Dirección del otro microservicio: nunca escrita en el código (principio X).
+    detalleUrl: urlHttp('DETALLE_FACTURAS_URL', entorno.DETALLE_FACTURAS_URL!),
+    // Opcional: si no viene (o viene vacía) se usan 2000 ms.
+    detalleTimeoutMs: entorno.DETALLE_TIMEOUT_MS?.trim()
+      ? enteroPositivo('DETALLE_TIMEOUT_MS', entorno.DETALLE_TIMEOUT_MS)
+      : DETALLE_TIMEOUT_POR_DEFECTO,
   };
 }
 

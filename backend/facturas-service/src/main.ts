@@ -16,10 +16,11 @@ async function arrancar(): Promise<void> {
   // Todas las rutas empiezan por /api/facturas (así las reconoce el gateway Nginx de la VM 1).
   app.setGlobalPrefix('api/facturas');
   // CORS: solo el frontend indicado en CORS_ORIGIN puede llamar a la API desde el navegador.
-  // exposedHeaders permite que el navegador lea las cabeceras de la demostración.
+  // exposedHeaders permite que el navegador lea las cabeceras de la demostración
+  // (las 2 últimas solo las lleva la factura completa: origen de las líneas y duración de la llamada interna).
   app.enableCors({
     origin: config.corsOrigin,
-    exposedHeaders: ['X-Origen-Dato', 'X-Tiempo-Ms'],
+    exposedHeaders: ['X-Origen-Dato', 'X-Tiempo-Ms', 'X-Origen-Lineas', 'X-Tiempo-Llamada-Ms'],
   });
   // Validación automática de los parámetros de entrada con los DTO:
   // transform convierte "2" en 2, whitelist quita campos desconocidos y

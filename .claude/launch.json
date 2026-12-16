@@ -6,6 +6,16 @@
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
       "port": 5173
+    },
+    {
+      "name": "frontend-host",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "frontend"],
+      "port": 5173,
+      "env": {
+        "VITE_API_FACTURAS_URL": "http://localhost:3001/api",
+        "VITE_API_DETALLE_URL": "http://localhost:3002/api"
+      }
     }
   ]
 }

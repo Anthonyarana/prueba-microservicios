@@ -1,5 +1,5 @@
-// DTO de salida de la cabecera: forma exacta del JSON que recibe el frontend en GET /api/facturas/:id.
-// Las líneas de la factura (order_details) NO van aquí: las da el otro microservicio, detalle-facturas-service.
+// DTO de la cabecera: forma exacta del campo "cabecera" de GET /api/facturas/:id (FacturaCompletaDto).
+// Las líneas (order_details) NO van aquí: las da el otro microservicio, detalle-facturas-service.
 
 /** Cabecera de una factura (orders + customers). */
 export interface CabeceraFacturaDto {

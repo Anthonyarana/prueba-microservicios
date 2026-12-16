@@ -1,7 +1,7 @@
 // Funciones del microservicio 1, facturas-service (tabla orders). Todas usan el cliente único (cliente.ts).
 
 import { pedir } from './cliente'
-import type { CabeceraFactura, ConOrigen, ListaFacturas, SaludFacturas } from '../tipos/facturas'
+import type { ConOrigen, FacturaCompleta, ListaFacturas, SaludFacturas } from '../tipos/facturas'
 
 /** GET /facturas?pagina&tamano&buscar */
 export function listarFacturas(pagina: number, tamano: number, buscar: string): Promise<ConOrigen<ListaFacturas>> {
@@ -13,10 +13,13 @@ export function listarFacturas(pagina: number, tamano: number, buscar: string): 
   return pedir<ListaFacturas>('facturas', `/facturas?${parametros.toString()}`)
 }
 
-/** GET /facturas/:id → solo la cabecera (las líneas las da detalle-facturas-service). */
-export function obtenerCabecera(id: number): Promise<ConOrigen<CabeceraFactura>> {
+/**
+ * GET /facturas/:id → la factura completa en UNA petición: cabecera + líneas. Las líneas se las pide
+ * facturas-service a detalle-facturas-service dentro de la VM 1; si el detalle falla, llegan como no disponibles.
+ */
+export function obtenerFactura(id: number): Promise<ConOrigen<FacturaCompleta>> {
   // encodeURIComponent: el id viaja seguro dentro de la ruta.
-  return pedir<CabeceraFactura>('facturas', `/facturas/${encodeURIComponent(String(id))}`)
+  return pedir<FacturaCompleta>('facturas', `/facturas/${encodeURIComponent(String(id))}`)
 }
 
 /** GET /facturas/salud */

@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useRef } from 'react'
-import { obtenerLineas } from '../api/detalle-facturas'
-import { obtenerCabecera } from '../api/facturas'
+import { obtenerFactura } from '../api/facturas'
 import { formatearDescuento, formatearFecha, formatearMonto } from '../utilidades/formato'
+import { AvisoLineas } from './AvisoLineas'
 import { BotonRecargar } from './BotonRecargar'
 import { EstadoError } from './EstadoError'
 import { InsigniaOrigen } from './InsigniaOrigen'
@@ -27,31 +27,35 @@ function Esqueleto({ filas }: { filas: number }) {
   )
 }
 
-/** Hueco gris del tamaño de una insignia, mientras su consulta no ha respondido. */
-function InsigniaPendiente({ etiqueta }: { etiqueta: string }) {
+/**
+ * Insignia gris (sin origen): "Cabecera · …" mientras carga, "Líneas · no disponibles" si el detalle falló
+ * y "Llamada interna · N ms" con lo que tardó facturas-service en hablar con detalle-facturas-service.
+ */
+function InsigniaNeutra({ texto, titulo }: { texto: string; titulo?: string }) {
   return (
-    <span className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-500 ring-1 ring-gray-200">
-      {etiqueta} · …
+    <span
+      className="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600 ring-1 ring-gray-200"
+      title={titulo}
+    >
+      {texto}
     </span>
   )
 }
 
-// Detalle de la factura elegida. Junta en pantalla los datos de los 2 microservicios:
-// - Cabecera (fechas, cliente, destino, flete) → facturas-service, GET /api/facturas/:id
-// - Líneas (productos y total)                → detalle-facturas-service, GET /api/detalle-facturas/:id
-// Las 2 peticiones salen a la vez y cada una tiene su insignia: una puede venir de Redis y la otra de PostgreSQL.
+// Detalle de la factura elegida. UNA sola petición: GET /api/facturas/:id a facturas-service, que devuelve
+// la factura completa. Los datos vienen de los 2 microservicios, pero el que los junta es facturas-service:
+// - Cabecera (fechas, cliente, destino, flete) → la lee facturas-service (orders).
+// - Líneas (productos y total) → facturas-service se las pide a detalle-facturas-service dentro de la VM 1.
+// Cada parte tiene su insignia (una puede venir de Redis y la otra de PostgreSQL). Si el detalle falló, la
+// cabecera se ve igual y en lugar de las líneas aparece el motivo.
 // - Escritorio (lg): panel lateral fijo al desplazar la página; las líneas se desplazan dentro del panel y la
 //   cabecera (con Recargar) y los totales quedan siempre a la vista.
 // - Móvil: hoja a pantalla completa, con Cerrar arriba. Escape también la cierra.
 export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
   // La clave incluye "apertura": cada apertura es una consulta nueva.
-  const cabecera = useQuery({
-    queryKey: ['factura-cabecera', orderId, apertura],
-    queryFn: () => obtenerCabecera(orderId),
-  })
-  const lineas = useQuery({
-    queryKey: ['factura-lineas', orderId, apertura],
-    queryFn: () => obtenerLineas(orderId),
+  const consulta = useQuery({
+    queryKey: ['factura', orderId, apertura],
+    queryFn: () => obtenerFactura(orderId),
   })
   // Referencia al botón ✕ para poder darle el foco.
   const botonCerrar = useRef<HTMLButtonElement>(null)
@@ -70,15 +74,17 @@ export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
     return () => window.removeEventListener('keydown', alPulsar)
   }, [onCerrar])
 
-  // Datos de cada microservicio (undefined mientras carga o si hubo error).
+  // Factura completa (undefined mientras carga o si hubo error).
   // Si la última consulta falló no se muestran los datos anteriores: se vería como si el servicio respondiera.
-  const factura = cabecera.isError ? undefined : cabecera.data?.datos
-  const detalle = lineas.isError ? undefined : lineas.data?.datos
+  const completa = consulta.isError ? undefined : consulta.data?.datos
+  const factura = completa?.cabecera
+  // Las líneas solo si llegaron; si no, `sinLineas` trae el motivo.
+  const detalle = completa?.lineas.disponible ? completa.lineas : undefined
+  const sinLineas = completa && !completa.lineas.disponible ? completa.lineas : undefined
 
-  /** Recargar = volver a pedir las 2 cosas a la vez. */
+  /** Recargar = volver a pedir la factura completa. */
   function recargar() {
-    void cabecera.refetch()
-    void lineas.refetch()
+    void consulta.refetch()
   }
 
   return (
@@ -94,7 +100,7 @@ export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
             Factura <span className="tabular-nums">{orderId}</span>
           </h2>
           <div className="flex items-center gap-2">
-            <BotonRecargar onClick={recargar} cargando={cabecera.isFetching || lineas.isFetching} />
+            <BotonRecargar onClick={recargar} cargando={consulta.isFetching} />
             <button
               ref={botonCerrar}
               type="button"
@@ -107,33 +113,54 @@ export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
             </button>
           </div>
         </div>
-        {/* Una insignia por microservicio: origen y tiempo de su última consulta. */}
+        {/* 3 insignias, tal como las informa la respuesta completa:
+            - Cabecera: origen y tiempo (facturas-service).
+            - Líneas: origen y tiempo que informó detalle-facturas-service, o "no disponibles".
+            - Llamada interna: lo que duró la petición de facturas-service a detalle-facturas-service. */}
         <div className="flex flex-wrap items-center gap-2" aria-label="Origen y tiempo de la última consulta">
-          {cabecera.data && !cabecera.isError ? (
-            <InsigniaOrigen etiqueta="Cabecera" origen={cabecera.data.origen} ms={cabecera.data.ms} />
+          {completa ? (
+            <>
+              <InsigniaOrigen etiqueta="Cabecera" origen={completa.origenCabecera} ms={completa.msCabecera} />
+              {detalle ? (
+                <InsigniaOrigen etiqueta="Líneas" origen={detalle.origen} ms={detalle.ms} />
+              ) : (
+                <InsigniaNeutra texto="Líneas · no disponibles" titulo={sinLineas?.mensaje} />
+              )}
+              <InsigniaNeutra
+                texto={`Llamada interna · ${completa.llamada.ms} ms`}
+                titulo={`facturas-service → detalle-facturas-service: ${completa.llamada.ruta} (${completa.llamada.estado ?? 'sin respuesta'})`}
+              />
+            </>
           ) : (
-            !cabecera.isError && <InsigniaPendiente etiqueta="Cabecera" />
-          )}
-          {lineas.data && !lineas.isError ? (
-            <InsigniaOrigen etiqueta="Líneas" origen={lineas.data.origen} ms={lineas.data.ms} />
-          ) : (
-            !lineas.isError && <InsigniaPendiente etiqueta="Líneas" />
+            !consulta.isError && (
+              <>
+                <InsigniaNeutra texto="Cabecera · …" />
+                <InsigniaNeutra texto="Líneas · …" />
+              </>
+            )
           )}
         </div>
       </header>
 
       {/* Cuerpo desplazable: cada bloque muestra cargando, error o sus datos por separado. */}
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-        {/* Bloque 1: cabecera (facturas-service). */}
-        {cabecera.isPending && <Esqueleto filas={3} />}
-        {cabecera.isError && (
+        {/* Mientras llega la factura: esqueleto de la cabecera y de las líneas. */}
+        {consulta.isPending && (
+          <>
+            <Esqueleto filas={3} />
+            <Esqueleto filas={4} />
+          </>
+        )}
+        {/* Error de la petición (400, 404, 500 o facturas-service sin respuesta): no hay nada que mostrar. */}
+        {consulta.isError && (
           <EstadoError
-            mensaje={cabecera.error.message}
-            onReintentar={() => void cabecera.refetch()}
-            reintentando={cabecera.isFetching}
+            mensaje={consulta.error.message}
+            onReintentar={() => void consulta.refetch()}
+            reintentando={consulta.isFetching}
             servicio="facturas-service"
           />
         )}
+        {/* Bloque 1: cabecera (orders, facturas-service). */}
         {factura && (
           <dl className="mb-3 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-gray-500">Fecha</dt>
@@ -155,14 +182,14 @@ export function DetalleFactura({ orderId, apertura, onCerrar }: Props) {
           </dl>
         )}
 
-        {/* Bloque 2: líneas (detalle-facturas-service), una fila por producto. */}
-        {lineas.isPending && <Esqueleto filas={4} />}
-        {lineas.isError && (
-          <EstadoError
-            mensaje={lineas.error.message}
-            onReintentar={() => void lineas.refetch()}
-            reintentando={lineas.isFetching}
-            servicio="detalle-facturas-service"
+        {/* Bloque 2: líneas (order_details, pedidas por facturas-service a detalle-facturas-service). */}
+        {/* Si no llegaron, aviso con el motivo y "Reintentar" (vuelve a pedir la factura completa). */}
+        {sinLineas && (
+          <AvisoLineas
+            motivo={sinLineas.motivo}
+            mensaje={sinLineas.mensaje}
+            onReintentar={recargar}
+            reintentando={consulta.isFetching}
           />
         )}
         {detalle && (

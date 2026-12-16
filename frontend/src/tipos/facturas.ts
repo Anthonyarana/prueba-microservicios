@@ -1,5 +1,6 @@
 // Tipos del frontend. Deben coincidir EXACTAMENTE con los DTO de los 2 microservicios:
 // backend/facturas-service/src/facturas/dto y backend/detalle-facturas-service/src/detalle/dto.
+// La factura completa la da facturas-service, que pide las líneas a detalle-facturas-service (principio X).
 
 /** Fila del listado de facturas (tabla `orders` + total calculado desde `order_details`). */
 export interface FacturaResumen {
@@ -30,7 +31,7 @@ export interface ListaFacturas {
   tamano: number
 }
 
-/** Respuesta de GET /api/facturas/:id (facturas-service): cabecera de una factura. */
+/** Cabecera de una factura (campo "cabecera" de GET /api/facturas/:id). */
 export interface CabeceraFactura {
   orderId: number
   fecha: string
@@ -58,12 +59,48 @@ export interface LineaFactura {
   subtotal: number
 }
 
-/** Respuesta de GET /api/detalle-facturas/:id (detalle-facturas-service): líneas de una factura. */
-export interface LineasDeFactura {
-  orderId: number
-  lineas: LineaFactura[]
-  /** Suma de los subtotales (sin flete). */
-  totalLineas: number
+/** Por qué no llegaron las líneas (lo decide facturas-service al llamar a detalle-facturas-service). */
+export type MotivoNoDisponible = 'inaccesible' | 'tiempo-agotado' | 'error' | 'sin-lineas'
+
+/** Las líneas de la factura, o el motivo por el que no están. */
+export type BloqueLineas =
+  | {
+      disponible: true
+      lineas: LineaFactura[]
+      /** Suma de los subtotales (sin flete). */
+      totalLineas: number
+      /** De dónde las sacó detalle-facturas-service. */
+      origen: Origen
+      /** Lo que tardó detalle-facturas-service en conseguirlas. */
+      ms: number
+    }
+  | {
+      disponible: false
+      motivo: MotivoNoDisponible
+      /** Mensaje en español para mostrar. */
+      mensaje: string
+    }
+
+/** La llamada de facturas-service a detalle-facturas-service. */
+export interface LlamadaInterna {
+  servicio: 'detalle-facturas-service'
+  /** /api/detalle-facturas/{id} */
+  ruta: string
+  /** Código HTTP recibido; null si no hubo respuesta. */
+  estado: number | null
+  /** Duración de la llamada, medida por facturas-service. */
+  ms: number
+}
+
+/** Respuesta de GET /api/facturas/:id (facturas-service): la factura completa. */
+export interface FacturaCompleta {
+  cabecera: CabeceraFactura
+  /** De dónde salió la cabecera. */
+  origenCabecera: Origen
+  /** Lo que tardó en conseguirse la cabecera. */
+  msCabecera: number
+  lineas: BloqueLineas
+  llamada: LlamadaInterna
 }
 
 /** Estado de Redis o PostgreSQL visto por un microservicio. */

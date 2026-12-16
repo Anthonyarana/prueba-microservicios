@@ -12,8 +12,10 @@ con caché en Redis, y un frontend muestra el resultado en una tabla:
 - `facturas-service` → tabla `orders` (facturas): listado y cabecera.
 - `detalle-facturas-service` → tabla `order_details` (detalle de factura): líneas y total.
 
-Los microservicios **no se llaman entre sí** (lo pide el enunciado): el frontend pide la cabecera a uno y las
-líneas al otro, a la vez, y las junta en pantalla. Se debe demostrar cómo se comunican 4 máquinas:
+Los microservicios **se comunican entre sí** (lo pide el enunciado): `facturas-service` llama por HTTP a
+`detalle-facturas-service` dentro de la VM 1 para obtener las líneas y devuelve la factura completa. La
+dependencia es en un solo sentido, con tiempo límite, y si el detalle falla se responde igual con la cabecera
+(principio X de la constitución). Se debe demostrar cómo se comunican 4 máquinas:
 
 | Máquina | Rol | IP (red Host-Only de VirtualBox) | Puertos |
 |---|---|---|---|
@@ -24,7 +26,8 @@ líneas al otro, a la vez, y las junta en pantalla. Se debe demostrar cómo se c
 
 Flujo: Frontend (host) → Gateway Nginx (VM 1:80) → `facturas-service` (`/api/facturas`) o
 `detalle-facturas-service` (`/api/detalle-facturas`) en la VM 1 → Redis (VM 2) y, si no está el dato,
-PostgreSQL (VM 3) → respuesta por el mismo camino.
+PostgreSQL (VM 3) → respuesta por el mismo camino. Para la factura completa, `facturas-service` llama además a
+`detalle-facturas-service` (`DETALLE_FACTURAS_URL`, sin pasar por Nginx).
 
 Detalle: `docs/arquitectura.md`. Enunciado: `docs/enunciado-docente.md`.
 
@@ -35,8 +38,8 @@ Detalle: `docs/arquitectura.md`. Enunciado: `docs/enunciado-docente.md`.
 | **Desarrollo (fase host)** | Contenedores en Docker Desktop del host (`docker-host/`) | En el host con `npm run start:dev` (3001 y 3002) | `http://localhost:3001/api` y `http://localhost:3002/api` |
 | **Laboratorio (fase VMs)** | VM 2 y VM 3 (instalados con sus scripts) | VM 1 en Docker detrás de Nginx | `http://192.168.56.10/api` (las dos) |
 
-Solo cambian las variables de entorno (`DATABASE_URL`, `REDIS_URL`, `VITE_API_FACTURAS_URL`,
-`VITE_API_DETALLE_URL`). **Nunca** escribas
+Solo cambian las variables de entorno (`DATABASE_URL`, `REDIS_URL`, `DETALLE_FACTURAS_URL`,
+`VITE_API_FACTURAS_URL`, `VITE_API_DETALLE_URL`). **Nunca** escribas
 IPs, puertos o contraseñas dentro del código.
 
 ## Entorno de desarrollo
@@ -83,7 +86,9 @@ El repositorio se sube a **GitHub**. Cada VM hace `git clone` y usa **solo su ca
 8. **Demostración**: toda respuesta de datos incluye las cabeceras `X-Origen-Dato` (`redis` | `postgres`)
    y `X-Tiempo-Ms`; cada servicio expone su `/salud` (`GET /api/facturas/salud` y
    `GET /api/detalle-facturas/salud`) con el estado de Redis y PostgreSQL.
-11. **Sin llamadas entre microservicios**: cada uno consulta sus tablas; el frontend junta los datos.
+11. **Comunicación controlada entre microservicios**: `facturas-service` → `detalle-facturas-service` por HTTP,
+   nunca al revés; dirección por variable de entorno, tiempo límite y degradación si el otro falla. Cada uno
+   lee solo sus tablas y su prefijo de Redis.
 9. **Datos personales (LOPDP)**: no registrar en logs nombres, direcciones ni datos de clientes.
 10. **Simplicidad**: trabajo académico. Sin login, sin Kubernetes, sin librerías no pedidas. Si dudas, pregunta.
 

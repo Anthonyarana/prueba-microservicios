@@ -1,26 +1,33 @@
 <!--
 Informe de impacto de la sincronización (Sync Impact Report)
-- Versión: 1.0.0 → 2.0.0 (MAJOR: se redefinen los principios I, III, IV, V, VI y IX y se agrega el X)
+- Versión: 2.0.0 → 3.0.0 (MAJOR: se redefine el principio X y cambia el contrato de GET /api/facturas/:id)
+- Motivo: el docente confirmó que los 2 microservicios DEBEN comunicarse entre sí
+  (docs/enunciado-docente.md corregido el 2026-12-15).
 - Principios modificados:
-  - I. Arquitectura fija de 4 máquinas: la VM 1 aloja 2 microservicios (`facturas-service` y
-    `detalle-facturas-service`) detrás del gateway, en Docker o en el modo sin Docker (`backend/sin-docker/`).
-  - II. Entrega por fases: variables `VITE_API_FACTURAS_URL` y `VITE_API_DETALLE_URL` en lugar de `VITE_API_URL`.
-  - III. Microservicio de solo lectura → "Microservicios de solo lectura": tablas de cada servicio.
-  - IV. El frontend solo habla con la API: un cliente con una URL base por microservicio.
-  - V. Caché cache-aside: prefijo `fact:` y `detfact:`.
-  - VI. Observabilidad: `/salud` en los dos servicios.
-  - IX. Simplicidad: Vitest + supertest (en lugar de Jest) y oxlint, como en el código actual.
-- Principio agregado: X. Sin llamadas entre microservicios.
-- Secciones modificadas: "Restricciones técnicas y de seguridad" (contratos de los 2 servicios y claves de Redis)
-  y "Flujo de trabajo y puertas de calidad" (puertas de los 2 servicios).
+  - X. Sin llamadas entre microservicios → X. Comunicación controlada entre microservicios.
+  - I. Arquitectura fija de 4 máquinas: el flujo incluye la llamada interna facturas-service →
+    detalle-facturas-service dentro de la VM 1.
+  - II. Entrega por fases: nueva variable DETALLE_FACTURAS_URL (y su tiempo límite).
+  - IV. El frontend solo habla con la API: la factura completa se pide a facturas-service;
+    VITE_API_DETALLE_URL queda para la salud de detalle-facturas-service.
+  - V. Caché cache-aside: un servicio no lee ni escribe las claves del otro; facturas-service no
+    guarda en su caché las líneas recibidas.
+  - VI. Observabilidad: origen y tiempo de las líneas en la respuesta completa, log de cada llamada
+    interna y estado de detalle-facturas-service en la salud de facturas-service.
+- Secciones modificadas: "Restricciones técnicas y de seguridad" (contrato de GET /api/facturas/:id y
+  llamada interna) y "Flujo de trabajo y puertas de calidad" (specs/003-comunicacion-microservicios).
 - Plantillas revisadas:
   - ✅ .specify/templates/plan-template.md (la "Revisión de la constitución" se rellena por funcionalidad)
   - ✅ .specify/templates/spec-template.md (sin cambios)
   - ✅ .specify/templates/tasks-template.md (sin cambios)
-- Documentos que siguen esta versión:
-  - ✅ specs/001-consulta-facturas/ (enmendado: `facturas-service` da listado y cabecera)
-  - ✅ specs/002-detalle-facturas/ (nuevo: `detalle-facturas-service`)
-- Pendientes: ninguno.
+- Pendientes (siguen describiendo la regla anterior):
+  - ✅ CLAUDE.md raíz (regla 11, presentación, flujo y variables)
+  - ⚠ Los CLAUDE.md de backend/, de cada servicio y de frontend/
+  - ⚠ .claude/skills/endpoint-cache-aside/SKILL.md, README.md y docs/arquitectura.md
+  - ⚠ docs/demostracion-desktop.md y docs/demostracion-servidor.md (escenarios y comprobaciones con grep)
+  - ⚠ specs/001-consulta-facturas y specs/002-detalle-facturas (contratos): se enmiendan desde
+    specs/003-comunicacion-microservicios
+  - ⚠ Código de facturas-service, del frontend y backend/.env.example; documento Word del sistema
 -->
 
 # Constitución de lab-microservicios (facturas de Northwind)
@@ -43,6 +50,8 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
   - `detalle-facturas-service` (`/api/detalle-facturas`): tabla `order_details`, líneas y total de la factura.
 - Flujo: frontend → gateway Nginx (VM 1:80) → microservicio según la ruta → Redis (VM 2) y, si falta el dato,
   PostgreSQL (VM 3) → respuesta por el mismo camino.
+- Para la factura completa, `facturas-service` además llama a `detalle-facturas-service` dentro de la VM 1
+  (principio X), y este hace su propio recorrido por Redis y PostgreSQL.
 - En la VM 1 los microservicios corren en Docker (`backend/docker-compose.yml`) o, en el modo de comparación
   sin Docker, como procesos systemd con Nginx instalado (`backend/sin-docker/`). El código es el mismo en los
   dos modos.
@@ -57,8 +66,8 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
   `docker-host/` (Redis y PostgreSQL/Northwind en Docker Desktop) y los dos microservicios con
   `npm run start:dev` (`facturas-service` en el puerto 3001 y `detalle-facturas-service` en el 3002).
 - La **fase VMs** es una entrega posterior: se despliega el mismo código por GitHub y solo cambian las
-  variables de entorno (`DATABASE_URL`, `REDIS_URL`, `NOMBRE_ENTORNO`, `CORS_ORIGIN`, `VITE_API_FACTURAS_URL`,
-  `VITE_API_DETALLE_URL`).
+  variables de entorno (`DATABASE_URL`, `REDIS_URL`, `NOMBRE_ENTORNO`, `CORS_ORIGIN`, `DETALLE_FACTURAS_URL`,
+  `VITE_API_FACTURAS_URL`, `VITE_API_DETALLE_URL`).
 - Ningún cambio de fase PUEDE requerir modificar código fuente.
 
 **Razón:** se valida todo en un entorno controlado antes de sumar la complejidad de red y firewall.
@@ -79,7 +88,10 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
 ### IV. El frontend solo habla con la API
 
 - El frontend NO DEBE conectarse a Redis ni a PostgreSQL. Todo acceso pasa por un único cliente HTTP
-  (`src/api/cliente.ts`) con una URL base por microservicio: `VITE_API_FACTURAS_URL` y `VITE_API_DETALLE_URL`.
+  (`src/api/cliente.ts`) con una URL base por microservicio: `VITE_API_FACTURAS_URL` (listado y factura
+  completa) y `VITE_API_DETALLE_URL` (salud de `detalle-facturas-service` en la franja de estado).
+- El frontend pide la factura completa a `facturas-service` en una sola petición; no junta datos de los dos
+  servicios por su cuenta.
 - Sus tipos DEBEN coincidir con los DTO de cada servicio.
 
 **Razón:** separa capas y permite cambiar de fase cambiando solo variables.
@@ -92,6 +104,9 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
   con un miss se consulta PostgreSQL y se guarda el resultado.
 - Si Redis falla, el servicio DEBE responder desde PostgreSQL con una advertencia en el log, nunca con
   un error 500 por culpa de Redis.
+- Un servicio NUNCA lee ni escribe las claves del otro. `facturas-service` guarda en caché solo la cabecera
+  (`fact:cab:{id}`); las líneas las cachea `detalle-facturas-service` (`detfact:item:{id}`), y la respuesta
+  completa no se cachea, para que una respuesta sin líneas no quede guardada.
 - No se cachean resultados vacíos ni 404. Prohibidos `FLUSHALL`, `FLUSHDB`, `KEYS *` y `CONFIG SET`
   en el código.
 
@@ -103,7 +118,12 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
   `X-Tiempo-Ms`, expuestas por CORS.
 - Cada servicio DEBE exponer su salud (`GET /api/facturas/salud` y `GET /api/detalle-facturas/salud`) con el
   entorno y el estado y latencia de Redis y PostgreSQL. Esa ruta no puede quedar tapada por `/:id`.
-- El frontend DEBE mostrar el origen del dato y el tiempo de cada petición (en el detalle, uno para la
+- La respuesta de la factura completa DEBE indicar también el origen y el tiempo de las líneas, tal como
+  los informó `detalle-facturas-service`, o que las líneas no están disponibles.
+- `facturas-service` DEBE registrar en su log cada llamada a `detalle-facturas-service` (ruta, código de
+  respuesta y milisegundos, sin datos de clientes), y su `/salud` DEBE incluir el estado de
+  `detalle-facturas-service`.
+- El frontend DEBE mostrar el origen del dato y el tiempo de cada parte (en el detalle, uno para la
   cabecera y otro para las líneas) y una franja con el estado de cada máquina y de cada servicio.
 
 **Razón:** permite ver en vivo cómo viaja cada consulta entre las máquinas.
@@ -136,19 +156,34 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
 
 **Razón:** es un trabajo académico; cuanto menos haya, mejor se explica y se defiende.
 
-### X. Sin llamadas entre microservicios
+### X. Comunicación controlada entre microservicios
 
-- Un microservicio NUNCA llama a otro (ni por HTTP ni leyendo su caché). Cada uno consulta solo sus tablas.
-- El frontend pide la cabecera a `facturas-service` y las líneas a `detalle-facturas-service` a la vez y las
-  junta en pantalla. Si uno falla, lo que dio el otro se sigue mostrando.
+- `facturas-service` DEBE obtener las líneas de una factura llamando por HTTP a `detalle-facturas-service`
+  (`GET /api/detalle-facturas/:id`) y devolver al frontend la factura completa: su cabecera más esas líneas.
+- La dependencia es en **un solo sentido**: `detalle-facturas-service` NUNCA llama a `facturas-service`.
+  Prohibidas las llamadas circulares.
+- La llamada es interna a la VM 1 (`127.0.0.1` en el modo sin Docker, el nombre del servicio en Docker) y no
+  pasa por Nginx. Su dirección llega por la variable `DETALLE_FACTURAS_URL`; nunca se escribe en el código.
+- La llamada DEBE tener tiempo límite (2 s por defecto, configurable por variable de entorno). Si
+  `detalle-facturas-service` está caído, responde con error o tarda más que ese límite, `facturas-service`
+  DEBE responder igual con la cabecera e indicar que las líneas no están disponibles (degradación), nunca
+  con un error por culpa del otro servicio (fallo en cascada).
+- Cada servicio sigue leyendo solo sus tablas y su prefijo de Redis: la comunicación es solo por HTTP, nunca
+  leyendo la base ni la caché del otro.
+- Se usa el `fetch` de Node.js; no se agregan librerías para la llamada.
 
-**Razón:** lo exige el enunciado del docente, y así cada servicio se despliega y falla por separado.
+**Razón:** lo exige el enunciado del docente, y permite demostrar qué le pasa a un microservicio cuando el
+otro falla, con la dependencia acotada para que un fallo no tumbe a los dos.
 
 ## Restricciones técnicas y de seguridad
 
 - Contrato de `facturas-service`: `GET /api/facturas?pagina&tamano&buscar` (página ≥ 1, tamaño entre 1 y 100,
-  20 por defecto, orden `order_date DESC, order_id DESC`), `GET /api/facturas/:id` (solo la cabecera; entero
-  positivo; 404 si no existe) y `GET /api/facturas/salud`.
+  20 por defecto, orden `order_date DESC, order_id DESC`), `GET /api/facturas/:id` (factura completa:
+  cabecera y líneas obtenidas de `detalle-facturas-service`, o la cabecera con el aviso de líneas no
+  disponibles; entero positivo; 404 si la factura no existe) y `GET /api/facturas/salud`.
+- Llamada interna: `facturas-service` → `DETALLE_FACTURAS_URL` + `/api/detalle-facturas/:id`, con tiempo
+  límite. El puerto 3002 sigue sin abrirse hacia fuera; la llamada viaja por `127.0.0.1` o por la red
+  interna de Docker.
 - Contrato de `detalle-facturas-service`: `GET /api/detalle-facturas/:id` (líneas y `totalLineas`; entero
   positivo; 404 si no tiene líneas) y `GET /api/detalle-facturas/salud`.
 - Los parámetros inválidos devuelven 400 en los dos servicios.
@@ -165,8 +200,9 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
 - Se sigue `PLAN.md` un paso a la vez. Al terminar cada paso se muestra la evidencia de "Terminado cuando"
   y se espera la confirmación del usuario antes de seguir.
 - Flujo de Spec Kit: constitución → specify → clarify → plan → tasks → analyze → implement. Hay una carpeta
-  de `specs/` por funcionalidad: `001-consulta-facturas` (frontend + `facturas-service`) y
-  `002-detalle-facturas` (`detalle-facturas-service`).
+  de `specs/` por funcionalidad: `001-consulta-facturas` (frontend + `facturas-service`),
+  `002-detalle-facturas` (`detalle-facturas-service`) y `003-comunicacion-microservicios` (llamada de
+  `facturas-service` a `detalle-facturas-service`).
 - Puerta del backend: `npm run build` y `npm test` sin errores en `backend/facturas-service` y en
   `backend/detalle-facturas-service`. Puerta del frontend: `npm run build` sin errores en `frontend/`.
 - Si falta una herramienta (Node.js, Docker, Git), no se instala de forma automática: se dan
@@ -184,4 +220,4 @@ El sistema DEBE respetar esta topología, que no se cambia sin enmendar esta con
 - `/speckit-analyze` y cada revisión verifican el cumplimiento. Toda complejidad adicional se justifica
   en el plan.
 
-**Versión**: 2.0.0 | **Ratificada**: 2026-12-11 | **Última enmienda**: 2026-12-15
+**Versión**: 3.0.0 | **Ratificada**: 2026-12-11 | **Última enmienda**: 2026-12-15
